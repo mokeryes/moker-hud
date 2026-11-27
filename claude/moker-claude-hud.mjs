@@ -44,8 +44,9 @@ const USAGE_STOPS = [
 // 这些形状标准字符里没有，由项目自带的字体 Moker HUD 提供（U+E100–U+E117，见 font/build_font.py）。
 // 没装字体时退回标准字符：条身半高，只有前沿那一格是全高的。
 const BAR_W = 13, BAR_E = BAR_W * 8;
+const FONT_DIRS = [['Library', 'Fonts'], ['.local', 'share', 'fonts'], ['.fonts']]; // macOS / Linux
 const HAS_FONT = process.env.MOKER_HUD_FONT === '1' || (process.env.MOKER_HUD_FONT !== '0'
-  && fs.existsSync(path.join(os.homedir(), 'Library', 'Fonts', 'MokerHud.ttf')));
+  && FONT_DIRS.some((d) => fs.existsSync(path.join(os.homedir(), ...d, 'MokerHud.ttf'))));
 const G_USAGE = 0xe100, G_TIME = 0xe110; // +0 = 整格条身，+n = n/8 宽的前沿 / 端点
 const glyph = (base, n) => String.fromCodePoint(base + (n === 8 ? 0 : n));
 const LEFT = ['', '▏', '▎', '▍', '▌', '▋', '▊', '▉']; // 标准字符：左起 n/8 块（全高）
