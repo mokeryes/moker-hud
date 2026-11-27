@@ -1,14 +1,12 @@
 #!/usr/bin/env python3
-"""生成 Moker HUD 字体：状态栏进度条用的 16 个自定义字符。
+"""生成 Moker HUD 字体：状态栏"重置时间"细线用的 8 个自定义字符。
 
 用法：
     uv run --with fonttools python3 font/build_font.py [--base 终端主字体.ttf]
 
 字符表（一个字符格横向 8 等分、纵向 8 等分）：
-    U+E100        用量条身：下 7/8 高，整格宽
-    U+E101–E107   用量前沿：下 7/8 高，左起 n/8 宽（n = 1..7）
-    U+E110        时间条身：上 1/8 高，整格宽
-    U+E111–E117   时间端点：上 1/8 高，右起 n/8 宽（n = 1..7）
+    U+E110        线身：上 1/8 高，整格宽
+    U+E111–E117   端点：上 1/8 高，右起 n/8 宽（n = 1..7）
 
 字符要正好铺满终端的字符格，所以字体的度量（字宽、上伸、下伸）必须和终端主字体一致。
 默认值取自 Maple Mono NF CN；换了主字体就用 --base 指向新字体重新生成。
@@ -23,7 +21,7 @@ from fontTools.ttLib import TTFont
 # Maple Mono NF CN 的度量
 DEFAULT = dict(upm=1000, ascent=1020, descent=-300, line_gap=0, advance=600, x_height=550, cap_height=730)
 
-USAGE_BASE, TIME_BASE = 0xE100, 0xE110
+TIME_BASE = 0xE110
 
 
 def read_metrics(path):
@@ -57,11 +55,11 @@ def build(m, out):
     bottom = m["descent"] - m["line_gap"] / 2
     top = m["ascent"] + m["line_gap"] / 2
     height = top - bottom
-    split = round(top - height / 8)  # 用量与时间的分界线
+    split = round(top - height / 8)  # 细线的下边缘
 
     # 所有字符都严格画在字符格之内，不出血。
-    # Ghostty 会把超出字符格的符号字符整体缩小到格内：条身一旦比格子宽就会被缩小，
-    # 而前沿字符没超出、不缩小，结果前沿比条身高出一截。
+    # Ghostty 会把超出字符格的符号字符整体缩小到格内：线身一旦比格子宽就会被缩小，
+    # 而端点字符没超出、不缩小，两者粗细就不一致了。
     bleed_x = bleed_y = 0
 
     glyphs = {".notdef": rect_glyph(0, 0, 0, 0), "space": rect_glyph(0, 0, 0, 0)}
@@ -75,10 +73,6 @@ def build(m, out):
         metrics[name] = (adv, x0)
         cmap[cp] = name
 
-    # 用量：下 7/8
-    add(USAGE_BASE, 0, bottom - bleed_y, adv + bleed_x, split)
-    for n in range(1, 8):
-        add(USAGE_BASE + n, 0, bottom - bleed_y, adv * n / 8, split)
     # 时间：上 1/8
     add(TIME_BASE, 0, split, adv + bleed_x, top + bleed_y)
     for n in range(1, 8):
@@ -120,4 +114,4 @@ if __name__ == "__main__":
     info = build(metrics, args.out)
     print(f"已生成 {args.out}")
     print(f"度量 {metrics}")
-    print(f"字符格 {info['cell']}，分界线 y={info['split']}，出血 {info['bleed']}，字符数 {info['glyphs']}")
+    print(f"字符格 {info['cell']}，细线下边缘 y={info['split']}，出血 {info['bleed']}，字符数 {info['glyphs']}")
