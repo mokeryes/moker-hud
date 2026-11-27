@@ -10,7 +10,9 @@ import { execFileSync } from 'node:child_process';
 const selfPath = fileURLToPath(import.meta.url);
 const agyDir = path.join(os.homedir(), '.gemini', 'antigravity-cli');
 const dstScript = path.join(agyDir, 'moker-agy-hud.mjs');
-const isInstalledCopy = path.resolve(selfPath) === path.resolve(dstScript);
+// 已安装的位置可能是指向本文件的链接，所以按真实路径比较，避免把链接当成另一份副本而覆盖掉
+const realPath = (p) => { try { return fs.realpathSync(p); } catch { return path.resolve(p); } };
+const isInstalledCopy = realPath(selfPath) === realPath(dstScript);
 
 let raw = '';
 const explicitInstall = process.stdin.isTTY || process.argv.includes('--install');
@@ -80,8 +82,9 @@ const USAGE_STOPS = [
 // 这些形状标准字符里没有，由项目自带的字体 Moker HUD 提供（U+E100–U+E117，见 font/build_font.py）。
 // 没装字体时退回标准字符：条身半高，只有前沿那一格是全高的。
 const BAR_W = 13, BAR_E = BAR_W * 8;
+const FONT_DIRS = [['Library', 'Fonts'], ['.local', 'share', 'fonts'], ['.fonts']]; // macOS / Linux
 const HAS_FONT = process.env.MOKER_HUD_FONT === '1' || (process.env.MOKER_HUD_FONT !== '0'
-  && fs.existsSync(path.join(os.homedir(), 'Library', 'Fonts', 'MokerHud.ttf')));
+  && FONT_DIRS.some((d) => fs.existsSync(path.join(os.homedir(), ...d, 'MokerHud.ttf'))));
 const G_USAGE = 0xe100, G_TIME = 0xe110; // +0 = 整格条身，+n = n/8 宽的前沿 / 端点
 const glyph = (base, n) => String.fromCodePoint(base + (n === 8 ? 0 : n));
 const LEFT = ['', '▏', '▎', '▍', '▌', '▋', '▊', '▉']; // 标准字符：左起 n/8 块（全高）

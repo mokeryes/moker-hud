@@ -1,12 +1,17 @@
 #!/bin/sh
-# 安装 moker-hud：字体装进 ~/Library/Fonts，两份状态栏脚本链接到各自工具的配置目录。
+# 安装 moker-hud：安装字体，并把两份状态栏脚本链接到各自工具的配置目录。
 # 已存在的同名普通文件会先改名为 .bak，不会被删除。
 set -e
 ROOT=$(cd "$(dirname "$0")/.." && pwd)
 
-mkdir -p "$HOME/Library/Fonts"
-cp "$ROOT/font/MokerHud.ttf" "$HOME/Library/Fonts/MokerHud.ttf"
-echo "字体已安装：$HOME/Library/Fonts/MokerHud.ttf"
+case "$(uname -s)" in
+  Darwin) FONT_DIR="$HOME/Library/Fonts" ;;
+  *)      FONT_DIR="$HOME/.local/share/fonts" ;;
+esac
+mkdir -p "$FONT_DIR"
+cp "$ROOT/font/MokerHud.ttf" "$FONT_DIR/MokerHud.ttf"
+command -v fc-cache >/dev/null 2>&1 && fc-cache -f "$FONT_DIR" >/dev/null 2>&1 || true
+echo "字体已安装：$FONT_DIR/MokerHud.ttf"
 
 link() { # link <源文件> <目标路径>
   [ -d "$(dirname "$2")" ] || { echo "跳过（目录不存在）：$2"; return; }
@@ -19,11 +24,7 @@ link "$ROOT/agy/moker-agy-hud.mjs" "$HOME/.gemini/antigravity-cli/moker-agy-hud.
 
 cat <<'TIP'
 
-还需要手动做的：
-  1. Ghostty 配置里加一行（让这 32 个码位固定用 Moker HUD 字体）：
-       font-codepoint-map = U+E100-U+E11F=Moker HUD
-     然后重启 Ghostty。
-  2. Claude Code 的 ~/.claude/settings.json 里 statusLine.command 指向：
-       "/opt/homebrew/bin/node" "$HOME/.claude/moker-claude-hud.mjs"
-  3. agy 的 ~/.gemini/antigravity-cli/settings.json 里 statusLine.command 指向 moker-agy-hud.mjs。
+还需要手动做两件事，详见 README 的"安装"一节：
+  1. 让终端把 U+E100–U+E11F 这段字符交给 Moker HUD 字体显示，然后重启终端。
+  2. 在 Claude Code / agy 的设置里把状态栏命令指向上面链接好的脚本。
 TIP
