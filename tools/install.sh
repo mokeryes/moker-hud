@@ -24,7 +24,7 @@ link "$ROOT/agy/moker-agy-hud.mjs" "$HOME/.gemini/antigravity-cli/moker-agy-hud.
 
 cat <<'TIP'
 
-还需要手动做两件事，详见 README 的"安装"一节：
+还需要手动做两件事，详见 INSTALL.md：
   1. 让终端把 U+E100–U+E11F 这段字符交给 Moker HUD 字体显示，然后重启终端。
   2. 在 Claude Code / agy 的设置里把状态栏命令指向上面链接好的脚本。
 TIP

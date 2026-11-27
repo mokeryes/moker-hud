@@ -61,6 +61,13 @@
   .how { display:grid; grid-template-columns:repeat(auto-fit,minmax(250px,1fr)); gap:10px 26px; padding:0; margin:0; list-style:none; }
   .how li { padding-left:14px; border-left:2px solid var(--line); }
   .how b { color:#e7ecf3; }
+  body.shot main { max-width:none; padding:14px 16px 6px; }
+  body.shot h1, body.shot .lead, body.shot .repo, body.shot .toolbar, body.shot h2, body.shot .how, body.shot footer,
+  body.shot .panel label, body.shot #st-ctx { display:none; }
+  body.shot .term { margin-top:0; }
+  body.shot .panels { margin-top:12px; gap:12px; }
+  body.shot .status { min-height:3.4em; margin-top:6px; }
+  body.shot .panel { padding-bottom:8px; }
   footer { margin-top:40px; padding-top:16px; border-top:1px solid var(--line); font-size:13px; color:var(--dim); }
 </style>
 </head>
@@ -68,7 +75,7 @@
 <main>
   <h1>moker-hud 进度条演示</h1>
   <p class="lead">Claude Code 和 Antigravity CLI 的两行状态栏。用量和重置时间画在上下两根紧贴的条上，数值每变化 1%，条的长度就变化一小段。拖动下面的滑块，或者点"播放"看一个 5 小时窗口里的变化。</p>
-  <p><a href="https://github.com/mokeryes/moker-hud">GitHub 仓库与安装说明 →</a></p>
+  <p class="repo"><a href="https://github.com/mokeryes/moker-hud">GitHub 仓库与安装说明 →</a></p>
 
   <div class="term">
     <div class="term-bar"><i></i><i></i><i></i><span>状态栏（按终端字符格等比例绘制）</span></div>
@@ -314,6 +321,13 @@ function fit() {
   el.style.zoom = scale;
 }
 window.addEventListener('resize', fit);
+
+// 网址参数：?ctx=17&u5=42&r5=50&u7=30&r7=60 指定初始数值；font=0 用标准字符画法；
+// shot=1 只保留状态栏和三根条（tools/make_demo_gif.py 用它来截取 README 里的动图）
+const query = new URLSearchParams(location.search);
+for (const k of keys) if (query.has(k)) state[k] = Math.max(0, Math.min(100, parseFloat(query.get(k)) || 0));
+if (query.get('font') === '0') state.font = false;
+if (query.has('shot')) document.body.classList.add('shot');
 render();
 </script>
 </body>
