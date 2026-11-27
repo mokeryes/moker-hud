@@ -1,0 +1,320 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>moker-hud 进度条演示</title>
+<meta name="description" content="Claude Code 和 Antigravity CLI 的两行状态栏，进度条精确到 1%。拖动滑块查看效果。">
+<!--
+  徽章里的字母轮廓取自 Maple Mono ExtraBold（https://github.com/subframe7536/maple-font），
+  按 SIL Open Font License 1.1 授权，见仓库 font/OFL.txt。页面其余部分按 MIT 授权。
+-->
+<style>
+  :root {
+    --bg:#0b0d11; --panel:#0e1116; --line:#222733; --text:#cfd6e1; --dim:#7d8898; --accent:#38bdf8;
+    --violet:#c084fc; --gold:#fbbf24; --ok:#4ade80; --warn:#fb7185;
+  }
+  * { box-sizing:border-box; }
+  body { margin:0; background:var(--bg); color:var(--text); font:15px/1.7 -apple-system,BlinkMacSystemFont,"PingFang SC","Segoe UI","Helvetica Neue",sans-serif; }
+  main { max-width:960px; margin:0 auto; padding:44px 24px 72px; }
+  a { color:var(--accent); text-decoration:none; }
+  a:hover { text-decoration:underline; }
+  h1 { font-size:26px; line-height:1.3; margin:0 0 8px; letter-spacing:.2px; }
+  h2 { font-size:16px; margin:34px 0 10px; color:#e7ecf3; }
+  p { margin:6px 0; }
+  .lead { color:var(--dim); max-width:46em; }
+  .dim { color:var(--dim); }
+
+  .term { margin:22px 0 0; background:var(--panel); border:1px solid var(--line); border-radius:10px; overflow:hidden; }
+  .term-bar { display:flex; align-items:center; gap:7px; padding:9px 14px; border-bottom:1px solid var(--line); font-size:12px; color:var(--dim); }
+  .term-bar i { width:10px; height:10px; border-radius:50%; background:#2b3140; }
+  .term-bar span { margin-left:8px; }
+  .term-body { padding:22px 20px 20px; overflow:hidden; }
+  .screen { font:20px/26px ui-monospace,"SF Mono",Menlo,Consolas,"Liberation Mono",monospace; display:inline-grid; grid-auto-rows:26px; white-space:pre; }
+  .cell { display:flex; align-items:stretch; }
+  .cell > span { display:inline-block; }
+  .sep { color:#475569; }
+  .screen svg { display:block; height:26px; }
+  #screen { width:100%; }
+  .closeup { margin:10px 0 6px; height:52px; overflow:hidden; }
+  .closeup .screen { zoom:1.55; }
+
+  .toolbar { display:flex; flex-wrap:wrap; gap:8px 18px; align-items:center; margin:14px 0 0; }
+  .toolbar .grp { display:flex; flex-wrap:wrap; gap:6px; align-items:center; }
+  .toolbar .lbl { font-size:13px; color:var(--dim); margin-right:2px; }
+  button { background:#161b24; color:var(--text); border:1px solid var(--line); border-radius:6px; padding:5px 11px; font:inherit; font-size:13px; cursor:pointer; }
+  button:hover { border-color:#3b4558; }
+  button.on { border-color:var(--accent); color:var(--accent); }
+  button:focus-visible, input:focus-visible { outline:2px solid var(--accent); outline-offset:2px; }
+
+  .panels { display:grid; grid-template-columns:repeat(auto-fit,minmax(250px,1fr)); gap:14px; margin-top:18px; }
+  .panel { border:1px solid var(--line); border-radius:10px; padding:14px 16px 12px; background:#0d1015; }
+  .panel h3 { margin:0 0 8px; font-size:14px; display:flex; align-items:center; gap:8px; }
+  .panel h3 .dot { width:9px; height:9px; border-radius:2px; }
+  .panel label { display:block; font-size:13px; color:var(--dim); margin-top:8px; }
+  .panel label b { float:right; color:var(--text); font-weight:600; font-variant-numeric:tabular-nums; }
+  input[type=range] { width:100%; margin:4px 0 0; accent-color:var(--accent); }
+  .status { margin-top:10px; font-size:13px; min-height:1.7em; font-variant-numeric:tabular-nums; }
+  .status.ok { color:var(--ok); }
+  .status.warn { color:var(--warn); }
+
+  .how { display:grid; grid-template-columns:repeat(auto-fit,minmax(250px,1fr)); gap:10px 26px; padding:0; margin:0; list-style:none; }
+  .how li { padding-left:14px; border-left:2px solid var(--line); }
+  .how b { color:#e7ecf3; }
+  footer { margin-top:40px; padding-top:16px; border-top:1px solid var(--line); font-size:13px; color:var(--dim); }
+</style>
+</head>
+<body>
+<main>
+  <h1>moker-hud 进度条演示</h1>
+  <p class="lead">Claude Code 和 Antigravity CLI 的两行状态栏。用量和重置时间画在上下两根紧贴的条上，数值每变化 1%，条的长度就变化一小段。拖动下面的滑块，或者点"播放"看一个 5 小时窗口里的变化。</p>
+  <p><a href="https://github.com/mokeryes/moker-hud">GitHub 仓库与安装说明 →</a></p>
+
+  <div class="term">
+    <div class="term-bar"><i></i><i></i><i></i><span>状态栏（按终端字符格等比例绘制）</span></div>
+    <div class="term-body"><div id="screen"></div></div>
+  </div>
+
+  <div class="toolbar">
+    <div class="grp"><button id="play" aria-pressed="false">▶ 播放</button></div>
+    <div class="grp"><span class="lbl">场景</span><span id="presets" class="grp"></span></div>
+    <div class="grp"><span class="lbl">画法</span><span id="modes" class="grp"></span></div>
+  </div>
+
+  <div class="panels">
+    <div class="panel">
+      <h3><span class="dot" style="background:#94a3b8"></span>CTX 上下文</h3>
+      <div class="closeup" id="cu-ctx"></div>
+      <label>已用 <b id="v-ctx"></b><input type="range" min="0" max="100" step="1" id="s-ctx" aria-label="上下文已用百分比"></label>
+      <div class="status dim" id="st-ctx"></div>
+    </div>
+    <div class="panel">
+      <h3><span class="dot" style="background:var(--violet)"></span>5H 五小时额度</h3>
+      <div class="closeup" id="cu-5"></div>
+      <label>已用 <b id="v-u5"></b><input type="range" min="0" max="100" step="1" id="s-u5" aria-label="5 小时额度已用百分比"></label>
+      <label>距离重置的剩余时间 <b id="v-r5"></b><input type="range" min="0" max="100" step="1" id="s-r5" aria-label="5 小时窗口剩余时间百分比"></label>
+      <div class="status" id="st-5"></div>
+    </div>
+    <div class="panel">
+      <h3><span class="dot" style="background:var(--gold)"></span>7D 七天额度</h3>
+      <div class="closeup" id="cu-7"></div>
+      <label>已用 <b id="v-u7"></b><input type="range" min="0" max="100" step="1" id="s-u7" aria-label="7 天额度已用百分比"></label>
+      <label>距离重置的剩余时间 <b id="v-r7"></b><input type="range" min="0" max="100" step="1" id="s-r7" aria-label="7 天窗口剩余时间百分比"></label>
+      <div class="status" id="st-7"></div>
+    </div>
+  </div>
+
+  <h2>怎么读</h2>
+  <ul class="how">
+    <li><b>上面的粗条是用量。</b>从左往右增长，越接近上限颜色越鲜艳。每根条 13 格，每格分 8 小段，所以 1% 的变化也看得见。</li>
+    <li><b>下面的细线是剩余时间。</b>右端固定，随时间从左边缩短。5H 是紫色，7D 是金色。额度没用过或窗口还没开始时是满的。</li>
+    <li><b>上下重叠就是超速。</b>用量条的右端伸到了细线的上方，说明用得比时间走得快；两者之间留有空隙，就是还有余量。</li>
+    <li><b>左端的徽章是标签。</b>CTX 是上下文窗口，没有重置时间，所以只有一根条。</li>
+  </ul>
+
+  <footer>
+    徽章里的字母轮廓取自 <a href="https://github.com/subframe7536/maple-font">Maple Mono</a>（OFL 1.1）。
+    真实状态栏里，细线和徽章由项目自带的字体绘制；没装字体时会退回"标准字符"画法，可以用上面的"画法"切换查看。
+  </footer>
+</main>
+
+<script>
+// 徽章字母的轮廓（TrueType 画笔指令），由 font/extract_letters.py 从 Maple Mono ExtraBold 提取
+const LETTERS = {"C":{"bounds":[50,-10,555.7,740],"path":[["moveTo",[[50,351]]],["qCurveTo",[[50,432],[83,574],[157,679],[273,740],[357,740]]],["qCurveTo",[[401,740],[466,723],[511,694],[539,657],[547,636]]],["qCurveTo",[[559,604],[550,549],[526,537]]],["qCurveTo",[[506,527],[453,541],[438,567]]],["qCurveTo",[[428,584],[387,608],[353,608]]],["qCurveTo",[[308,608],[249,563],[214,492],[200,404],[200,361]]],["qCurveTo",[[200,323],[212,240],[245,170],[306,125],[354,125]]],["qCurveTo",[[371,125],[398,130],[420,139],[436,150],[442,156]]],["qCurveTo",[[462,176],[510,174],[527,157]]],["qCurveTo",[[544,140],[554,83],[533,54]]],["qCurveTo",[[520,36],[481,12],[433,-4],[379,-10],[352,-10]]],["qCurveTo",[[261,-10],[144,52],[76,153],[50,283],[50,351]]],["closePath",[]]]},"T":{"bounds":[40,0,560,730],"path":[["moveTo",[[225,595]]],["lineTo",[[108,595]]],["qCurveTo",[[74,595],[40,629],[40,663]]],["qCurveTo",[[40,697],[73,730],[107,730]]],["lineTo",[[493,730]]],["qCurveTo",[[527,730],[560,697],[560,663]]],["qCurveTo",[[560,629],[526,595],[492,595]]],["lineTo",[[375,595]]],["lineTo",[[375,75]]],["qCurveTo",[[375,37],[338,0],[300,0]]],["qCurveTo",[[262,0],[225,37],[225,75]]],["closePath",[]]]},"X":{"bounds":[57.5,-10,542.0,740],"path":[["moveTo",[[208,40]]],["qCurveTo",[[195,15],[158,-10],[129,-10]]],["qCurveTo",[[109,-10],[76,2],[58,27],[57,64],[70,88]]],["lineTo",[[219,377]]],["lineTo",[[83,642]]],["qCurveTo",[[70,666],[71,703],[89,728],[122,740],[142,740]]],["qCurveTo",[[171,740],[207,715],[220,690]]],["lineTo",[[300,535]]],["lineTo",[[380,690]]],["qCurveTo",[[393,715],[429,740],[458,740]]],["qCurveTo",[[478,740],[511,728],[529,704],[529,667],[517,642]]],["lineTo",[[381,377]]],["lineTo",[[530,88]]],["qCurveTo",[[542,63],[542,26],[524,2],[491,-10],[471,-10]]],["qCurveTo",[[442,-10],[404,15],[392,40]]],["lineTo",[[300,219]]],["closePath",[]]]},"5":{"bounds":[64.1,-10,538,730],"path":[["moveTo",[[538,224]]],["qCurveTo",[[538,171],[502,84],[434,23],[337,-10],[276,-10]]],["qCurveTo",[[230,-10],[137,9],[99,28]]],["qCurveTo",[[75,40],[59,90],[73,116]]],["qCurveTo",[[85,139],[135,159],[166,145]]],["qCurveTo",[[189,134],[249,125],[281,125]]],["qCurveTo",[[331,125],[388,176],[388,227]]],["qCurveTo",[[388,254],[364,294],[321,320],[260,333],[223,333]]],["lineTo",[[200,333]]],["qCurveTo",[[149,333],[100,384],[100,435]]],["lineTo",[[100,630]]],["qCurveTo",[[100,681],[149,730],[200,730]]],["lineTo",[[458,730]]],["qCurveTo",[[490,730],[525,695],[525,663]]],["qCurveTo",[[525,631],[490,595],[458,595]]],["lineTo",[[300,595]]],["qCurveTo",[[274,595],[250,570],[250,545]]],["lineTo",[[250,510]]],["qCurveTo",[[250,485],[274,458],[300,458]]],["qCurveTo",[[342,458],[426,438],[495,386],[538,295],[538,224]]],["closePath",[]]]},"H":{"bounds":[66,-10,534,740],"path":[["moveTo",[[384,309]]],["lineTo",[[216,309]]],["lineTo",[[216,65]]],["qCurveTo",[[216,27],[179,-10],[141,-10]]],["qCurveTo",[[103,-10],[66,27],[66,65]]],["lineTo",[[66,665]]],["qCurveTo",[[66,703],[103,740],[141,740]]],["qCurveTo",[[179,740],[216,703],[216,665]]],["lineTo",[[216,449]]],["lineTo",[[384,449]]],["lineTo",[[384,665]]],["qCurveTo",[[384,703],[421,740],[459,740]]],["qCurveTo",[[497,740],[534,703],[534,665]]],["lineTo",[[534,65]]],["qCurveTo",[[534,27],[497,-10],[459,-10]]],["qCurveTo",[[421,-10],[384,27],[384,65]]],["closePath",[]]]},"7":{"bounds":[40,-10,550,730],"path":[["moveTo",[[364,545]]],["qCurveTo",[[368,553],[371,567],[371,572]]],["qCurveTo",[[371,586],[350,595],[328,595]]],["lineTo",[[105,595]]],["qCurveTo",[[72,595],[40,629],[40,662]]],["qCurveTo",[[40,695],[72,730],[105,730]]],["lineTo",[[446,730]]],["qCurveTo",[[499,730],[550,680],[550,631]]],["qCurveTo",[[550,614],[544,588],[539,576]]],["lineTo",[[302,40]]],["qCurveTo",[[291,15],[251,-10],[216,-10]]],["qCurveTo",[[182,-10],[148,14],[148,39]]],["qCurveTo",[[148,50],[154,75],[161,90]]],["closePath",[]]]},"D":{"bounds":[63,0,564,730],"path":[["moveTo",[[153,0]]],["qCurveTo",[[108,0],[63,45],[63,90]]],["lineTo",[[63,640]]],["qCurveTo",[[63,685],[108,730],[153,730]]],["lineTo",[[270,730]]],["qCurveTo",[[356,730],[470,674],[537,576],[564,442],[564,364]]],["qCurveTo",[[564,288],[538,155],[471,57],[357,0],[270,0]]],["closePath",[]],["moveTo",[[213,175]]],["qCurveTo",[[213,155],[233,135],[253,135]]],["lineTo",[[270,135]]],["qCurveTo",[[318,135],[378,177],[410,244],[421,328],[421,370]]],["qCurveTo",[[421,409],[411,490],[379,554],[320,595],[270,595]]],["lineTo",[[253,595]]],["qCurveTo",[[233,595],[213,575],[213,555]]],["closePath",[]]]}};
+
+// ---------- 颜色与尺寸 ----------
+const STOPS = [[55,140,130],[45,200,150],[163,230,53],[250,204,21],[251,113,36],[255,45,105]];
+const grad = (t) => {
+  const s = Math.max(0, Math.min(1, t)) * (STOPS.length - 1);
+  const i = Math.min(STOPS.length - 2, Math.floor(s));
+  return 'rgb(' + STOPS[i].map((c, k) => Math.round(c + (STOPS[i + 1][k] - c) * (s - i))).join(',') + ')';
+};
+const VIOLET = 'rgb(192,132,252)', GOLD = 'rgb(251,191,36)', GRAY = 'rgb(148,163,184)', TRACK = 'rgb(36,46,62)';
+const CW = 12, CH = 26, W = 13, E = W * 8, EW = CW / 8;   // 格宽、行高、每根条的格数、小段数、小段宽
+// 数值换算成小段：和真实脚本一致，1% 至少前进 1 小段，100% 正好 104 小段
+const toE = (pct) => pct > 0 ? Math.max(1, Math.round(Math.min(100, pct) * E / 100)) : 0;
+
+const state = { ctx: 17, u5: 42, r5: 50, u7: 30, r7: 60, font: true, playing: false };
+const presets = [
+  ['节奏正常', { ctx: 17, u5: 42, r5: 50, u7: 30, r7: 60 }],
+  ['刚开始', { ctx: 3, u5: 1, r5: 97, u7: 14, r7: 37 }],
+  ['没用过', { ctx: 0, u5: 0, r5: 100, u7: 0, r7: 100 }],
+  ['超速', { ctx: 60, u5: 70, r5: 60, u7: 85, r7: 40 }],
+  ['快用完', { ctx: 96, u5: 97, r5: 12, u7: 99, r7: 3 }],
+];
+
+// ---------- 绘图 ----------
+const box = (cells, inner, vb) => `<svg style="width:${cells}ch" viewBox="${vb || `0 0 ${cells * CW} ${CH}`}" preserveAspectRatio="none" aria-hidden="true">${inner}</svg>`;
+const rect = (x, y, w, h, fill) => w > 0 && h > 0 ? `<rect x="${x}" y="${y}" width="${w}" height="${h}" fill="${fill}" shape-rendering="crispEdges"/>` : '';
+
+// 用量条：整行高，带等高背景
+function usageBar(pct) {
+  const u = toE(pct);
+  let out = rect(0, 0, W * CW, CH, TRACK);
+  for (let i = 0; i < W; i++) {
+    const f = Math.max(0, Math.min(8, u - 8 * i));
+    if (f === 0) break;
+    out += rect(i * CW, 0, f * EW, CH, grad(i / (W - 1)));
+  }
+  return box(W, out);
+}
+
+// 时间线：右侧是剩余时间。字体画法是 1/8 行高的细线；标准字符画法是半行高，端点那一格全高
+function timeLine(remPct, color) {
+  const start = E - toE(remPct);
+  if (start >= E) return box(W, '');
+  if (state.font) return box(W, rect(start * EW, 0, (E - start) * EW, CH / 8, color));
+  const edge = start % 8 ? 8 * (Math.floor(start / 8) + 1) : start;
+  return box(W, rect(start * EW, 0, (edge - start) * EW, CH, color) + rect(edge * EW, 0, (E - edge) * EW, CH / 2, color));
+}
+
+// 把 TrueType 画笔指令转成 SVG 路径（qCurveTo 的连续控制点之间有隐含的曲线端点）
+function penToPath(ops, tx) {
+  let d = '';
+  for (const [op, pts] of ops) {
+    const p = pts.map(tx);
+    if (op === 'moveTo') d += `M${p[0]}`;
+    else if (op === 'lineTo') d += `L${p[0]}`;
+    else if (op === 'qCurveTo') {
+      for (let i = 0; i < p.length - 1; i++) {
+        const c = p[i], n = p[i + 1];
+        const end = i === p.length - 2 ? n : [(c[0] + n[0]) / 2, (c[1] + n[1]) / 2];
+        d += `Q${c} ${end}`;
+      }
+    } else if (op === 'closePath') d += 'Z';
+  }
+  return d;
+}
+// 徽章：整格高的实心色块，字母竖排镂空。几何和 font/build_font.py 里的 badge_glyph 一致
+const ADV = 600, TOP = 1020, BOTTOM = -300, CELL_H = TOP - BOTTOM;
+const badgeCache = {};
+function badge(label, color) {
+  if (!badgeCache[label]) {
+    const x1 = ADV * 0.9, padX = x1 * 0.13, padY = CELL_H * 0.065, gap = CELL_H * 0.05, n = label.length;
+    const slotW = x1 - 2 * padX, slotH = (CELL_H - 2 * padY - (n - 1) * gap) / n;
+    let d = `M0,0L${x1},0L${x1},${CELL_H}L0,${CELL_H}Z`;
+    [...label].forEach((ch, k) => {
+      const { bounds: [lx0, ly0, lx1, ly1], path } = LETTERS[ch];
+      const sx = slotW / (lx1 - lx0), sy = slotH / (ly1 - ly0);
+      const slotBottom = TOP - padY - k * (slotH + gap) - slotH;
+      // 字体坐标 y 向上，SVG 坐标 y 向下
+      d += penToPath(path, ([x, y]) => [+(padX + (x - lx0) * sx).toFixed(1), +(TOP - (slotBottom + (y - ly0) * sy)).toFixed(1)]);
+    });
+    badgeCache[label] = d;
+  }
+  return box(1, `<path d="${badgeCache[label]}" fill="${color}" fill-rule="evenodd"/>`, `0 0 ${ADV} ${CELL_H}`);
+}
+
+// ---------- 状态栏 ----------
+const S = (color, s, bold) => `<span style="color:${color}${bold ? ';font-weight:700' : ''}">${s}</span>`;
+const SEP = `<span class="sep"> │ </span>`;
+const ico = (color, d) => `<svg style="width:1ch" viewBox="0 0 10 26" aria-hidden="true"><path d="${d}" fill="${color}"/></svg>`;
+const model = S('rgb(251,146,60)', '✳ ') + S('rgb(241,245,249)', 'Fable', true) + S('rgb(110,125,145)', '·') + S('rgb(56,189,248)', 'M', true);
+const session = ico('rgb(244,114,182)', 'M1 9h5l3.5 4.5L6 18H1z') + S('rgb(244,114,182)', ' hud-dev');
+const project = ico('rgb(203,213,225)', 'M0.5 9h3.5l1 1.5h4.5v7.5h-9z') + S('rgb(203,213,225)', ' moker-hud');
+const git = S('rgb(56,189,248)', '⎇ main') + S('rgb(251,191,36)', '●') + S('rgb(74,222,128)', ' ↑2');
+const cell = (html, col, row) => `<div class="cell" style="grid-column:${col};grid-row:${row}">${html}</div>`;
+
+function screen() {
+  const b = (label, color) => state.font ? badge(label, color) : '';        // 没装字体时不显示徽章
+  const pad = state.font ? `<span style="width:1ch"></span>` : '';          // 时间线前面补一格，和徽章对齐
+  return `<div class="screen" role="img" aria-label="状态栏示意">`
+    + cell(model + SEP + session + SEP + b('CTX', GRAY) + usageBar(state.ctx), 1, 1)
+    + cell(SEP + b('5H', VIOLET) + usageBar(state.u5), 2, 1)
+    + cell(SEP + b('7D', GOLD) + usageBar(state.u7), 3, 1)
+    + cell(project + SEP + git, 1, 2)
+    + cell(SEP + pad + timeLine(state.r5, VIOLET), 2, 2)
+    + cell(SEP + pad + timeLine(state.r7, GOLD), 3, 2)
+    + `</div>`;
+}
+
+// 面板里的特写：单独一根条（徽章 + 用量 + 时间线）
+function closeup(label, color, used, rem) {
+  const b = state.font ? badge(label, color) : '';
+  const pad = state.font ? `<span style="width:1ch"></span>` : '';
+  return `<div class="screen">` + cell(b + usageBar(used), 1, 1)
+    + cell(rem == null ? '' : pad + timeLine(rem, color), 1, 2) + `</div>`;
+}
+
+// ---------- 说明文字 ----------
+function pace(used, rem) {
+  const elapsed = 100 - rem, diff = used - elapsed;
+  if (used === 0) return ['还没用过，时间线是满的。', ''];
+  if (diff > 0) return [`超速：时间过了 ${elapsed}%，额度已用 ${used}%，多用了 ${diff}%。`, 'warn'];
+  if (diff === 0) return [`正好踩在节奏上：时间过了 ${elapsed}%，额度也用了 ${used}%。`, 'ok'];
+  return [`节奏正常：时间过了 ${elapsed}%，额度只用了 ${used}%，还有 ${-diff}% 的余量。`, 'ok'];
+}
+
+// ---------- 界面 ----------
+const $ = (id) => document.getElementById(id);
+const keys = ['ctx', 'u5', 'r5', 'u7', 'r7'];
+$('presets').innerHTML = presets.map(([name], i) => `<button data-p="${i}">${name}</button>`).join('');
+$('modes').innerHTML = `<button data-f="1">自带字体</button><button data-f="0">标准字符</button>`;
+
+function render() {
+  for (const k of keys) { $('s-' + k).value = state[k]; $('v-' + k).textContent = Math.round(state[k]) + '%'; }
+  document.querySelectorAll('[data-f]').forEach((b) => b.classList.toggle('on', (b.dataset.f === '1') === state.font));
+  $('play').textContent = state.playing ? '❚❚ 暂停' : '▶ 播放';
+  $('play').classList.toggle('on', state.playing);
+  $('play').setAttribute('aria-pressed', state.playing);
+  $('screen').innerHTML = screen();
+  fit();
+  // 标准字符画法的时间线端点是全高的，特写区要留出两行的高度
+  document.querySelectorAll('.closeup').forEach((el) => { el.style.height = state.font ? '52px' : '84px'; });
+  $('cu-ctx').innerHTML = closeup('CTX', GRAY, state.ctx, null);
+  $('cu-5').innerHTML = closeup('5H', VIOLET, state.u5, state.r5);
+  $('cu-7').innerHTML = closeup('7D', GOLD, state.u7, state.r7);
+  $('st-ctx').textContent = `条长 ${toE(state.ctx)} / ${E} 小段`;
+  for (const [id, u, r] of [['st-5', state.u5, state.r5], ['st-7', state.u7, state.r7]]) {
+    const [msg, cls] = pace(Math.round(u), Math.round(r));
+    $(id).textContent = msg; $(id).className = 'status ' + (cls || 'dim');
+  }
+}
+
+for (const k of keys) $('s-' + k).addEventListener('input', (e) => { state[k] = +e.target.value; stop(); render(); });
+document.addEventListener('click', (e) => {
+  const b = e.target.closest('button'); if (!b) return;
+  if (b.id === 'play') { state.playing ? stop() : start(); render(); return; }
+  if (b.dataset.p) { stop(); Object.assign(state, presets[+b.dataset.p][1]); }
+  if (b.dataset.f) state.font = b.dataset.f === '1';
+  render();
+});
+
+// ---------- 播放：模拟一个 5 小时窗口 ----------
+// 约 24 秒走完一个窗口。用量时快时慢；上下文涨到接近上限后压缩回落；窗口结束后重置。
+let timer = null, last = 0, burst = 1;
+function start() {
+  state.playing = true;
+  if (state.r5 <= 0) Object.assign(state, { u5: 0, r5: 100 });
+  last = performance.now();
+  timer = requestAnimationFrame(tick);
+}
+function stop() { state.playing = false; if (timer) cancelAnimationFrame(timer); timer = null; }
+function tick(now) {
+  const dt = Math.min(0.1, (now - last) / 1000); last = now;
+  const step = dt / 24 * 100;                      // 这一帧过去了窗口的百分之几
+  if (Math.random() < dt * 0.6) burst = 0.2 + Math.random() * 2.2;   // 偶尔换一种使用强度
+  state.r5 -= step;
+  const used = step * burst;
+  state.u5 = Math.min(100, state.u5 + used);
+  state.u7 = Math.min(100, state.u7 + used * 0.12);
+  state.r7 = Math.max(0, state.r7 - step * 5 / 168);   // 5 小时相对 7 天
+  state.ctx += used * 1.6;
+  if (state.ctx >= 92) state.ctx = 22;                 // 自动压缩
+  if (state.r5 <= 0) { state.r5 = 100; state.u5 = 0; } // 窗口重置
+  render();
+  if (state.playing) timer = requestAnimationFrame(tick);
+}
+
+// 整条状态栏按容器宽度缩放，保证始终完整可见
+function fit() {
+  const el = $('screen').firstElementChild; if (!el) return;
+  el.style.zoom = 1;
+  const scale = Math.min(1.6, ($('screen').clientWidth - 2) / el.offsetWidth);
+  el.style.zoom = scale;
+}
+window.addEventListener('resize', fit);
+render();
+</script>
+</body>
+</html>
