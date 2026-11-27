@@ -77,16 +77,17 @@ const USAGE_STOPS = [
   [255, 45, 105],
 ];
 
-// 进度条：13 格 = 104 小段，数值每变化 1% 至少前进 1/8 格，100% 正好填满；未用的部分留空。
-// 一行高度 8 等分：用量条占第一行的下 7/8，重置时间是第二行最上面 1/8 的细线，上下紧贴。
-// 这些形状标准字符里没有，由项目自带的字体 Moker HUD 提供（U+E100–U+E117，见 font/build_font.py）。
-// 没装字体时退回标准字符：条身半高，只有前沿那一格是全高的。
+// 进度条：13 格 = 104 小段，数值每变化 1% 至少前进 1/8 格，100% 正好填满。
+// 用量条占满第一行的整行高，带等高的深色背景；重置时间是第二行最上面 1/8 的细线，紧贴在用量条下方。
+// 用量条用标准字符画：字符色是用量，格子底色是背景，所以两者天然等高。
+// 时间细线的形状标准字符里没有，由项目自带的字体 Moker HUD 提供（U+E110–U+E117，见 font/build_font.py）；
+// 没装字体时退回标准字符：线身半高，只有端点那一格是全高的。
 const BAR_W = 13, BAR_E = BAR_W * 8;
+const TRACK = [36, 46, 62]; // 用量条的背景色
 const FONT_DIRS = [['Library', 'Fonts'], ['.local', 'share', 'fonts'], ['.fonts']]; // macOS / Linux
 const HAS_FONT = process.env.MOKER_HUD_FONT === '1' || (process.env.MOKER_HUD_FONT !== '0'
   && FONT_DIRS.some((d) => fs.existsSync(path.join(os.homedir(), ...d, 'MokerHud.ttf'))));
-const G_USAGE = 0xe100, G_TIME = 0xe110; // +0 = 整格条身，+n = n/8 宽的前沿 / 端点
-const glyph = (base, n) => String.fromCodePoint(base + (n === 8 ? 0 : n));
+const G_TIME = 0xe110; // +0 = 整格线身，+n = 右起 n/8 宽的端点
 const LEFT = ['', '▏', '▎', '▍', '▌', '▋', '▊', '▉']; // 标准字符：左起 n/8 块（全高）
 const clamp8 = (x) => Math.max(0, Math.min(8, x));
 const toEighths = (pct) => {
@@ -94,15 +95,14 @@ const toEighths = (pct) => {
   return p > 0 ? Math.max(1, Math.round((p * BAR_E) / 100)) : 0;
 };
 
-// 用量条（上下文 / 5H / 7D）：左起增长，逐格取彩虹色
+// 用量条（上下文 / 5H / 7D）：左起增长，逐格取彩虹色，未用部分是背景色
 function usageBar(usedPct) {
   const used = toEighths(usedPct);
   let out = '';
   for (let i = 0; i < BAR_W; i++) {
     const f = clamp8(used - 8 * i); // 本格已用的小段数
-    if (f === 0) { out += ' '; continue; }
     const rgb = sampleGradient(USAGE_STOPS, i / (BAR_W - 1));
-    out += `${fg(...rgb)}${HAS_FONT ? glyph(G_USAGE, f) : f === 8 ? '▄' : LEFT[f]}${R}`;
+    out += `${bg(...TRACK)}${f === 0 ? ' ' : `${fg(...rgb)}${f === 8 ? '█' : LEFT[f]}`}${R}`;
   }
   return out;
 }
@@ -115,7 +115,7 @@ function timeBar(remPct, rgb) {
   for (let i = 0; i < BAR_W; i++) {
     const n = 8 - clamp8(start - 8 * i); // 本格剩余时间的小段数（靠右）
     if (n === 0) { out += ' '; continue; }
-    if (HAS_FONT) out += `${fg(...rgb)}${glyph(G_TIME, n)}${R}`;
+    if (HAS_FONT) out += `${fg(...rgb)}${String.fromCodePoint(G_TIME + (n === 8 ? 0 : n))}${R}`;
     else out += `${n === 8 ? `${fg(...rgb)}▀` : `\x1b[7m${fg(...rgb)}${LEFT[8 - n]}`}${R}`; // 端点格用反显
   }
   return out;
