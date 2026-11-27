@@ -43,13 +43,17 @@ const USAGE_STOPS = [
 // 用量条占满第一行的整行高，带等高的深色背景；重置时间是第二行最上面 1/8 的细线，紧贴在用量条下方。
 // 用量条用标准字符画：字符色是用量，格子底色是背景，所以两者天然等高。
 // 时间细线的形状标准字符里没有，由项目自带的字体 Moker HUD 提供（U+E110–U+E117，见 font/build_font.py）；
-// 没装字体时退回标准字符：线身半高，只有端点那一格是全高的。
+// 没装字体时退回标准字符：线身半高，只有端点那一格是全高的；标签徽章不显示。
 const BAR_W = 13, BAR_E = BAR_W * 8;
 const TRACK = [36, 46, 62]; // 用量条的背景色
 const FONT_DIRS = [['Library', 'Fonts'], ['.local', 'share', 'fonts'], ['.fonts']]; // macOS / Linux
 const HAS_FONT = process.env.MOKER_HUD_FONT === '1' || (process.env.MOKER_HUD_FONT !== '0'
   && FONT_DIRS.some((d) => fs.existsSync(path.join(os.homedir(), ...d, 'MokerHud.ttf'))));
 const G_TIME = 0xe110; // +0 = 整格线身，+n = 右起 n/8 宽的端点
+// 标签徽章：整格高的实心色块，字母竖排镂空，紧贴在条的左端。只有装了字体才显示。
+const BADGE = { ctx: ['\ue118', [148, 163, 184]], h5: ['\ue119', [192, 132, 252]], d7: ['\ue11a', [251, 191, 36]] };
+const badge = (key) => (HAS_FONT ? `${fg(...BADGE[key][1])}${BADGE[key][0]}${R}` : '');
+const BADGE_PAD = HAS_FONT ? ' ' : ''; // 第二行时间线前面补一格，和上面的徽章对齐
 const LEFT = ['', '▏', '▎', '▍', '▌', '▋', '▊', '▉']; // 标准字符：左起 n/8 块（全高）
 const clamp8 = (x) => Math.max(0, Math.min(8, x));
 const toEighths = (pct) => {
@@ -200,18 +204,18 @@ function visualWidth(str) {
 const rl = d.rate_limits;
 if (rl && typeof rl === 'object') {
   const windows = [
-    [rl.five_hour, 5 * 3600, [192, 132, 252]],   // 5H 电光紫
-    [rl.seven_day, 7 * 86400, [251, 191, 36]],   // 7D 暖珀金
+    ['h5', rl.five_hour, 5 * 3600, [192, 132, 252]],   // 5H 电光紫
+    ['d7', rl.seven_day, 7 * 86400, [251, 191, 36]],   // 7D 暖珀金
   ];
-  for (const [v, windowSec, themeRGB] of windows) {
+  for (const [key, v, windowSec, themeRGB] of windows) {
     if (!v || typeof v !== 'object') continue;
     const usedPct = v.used_percentage;
     if (typeof usedPct !== 'number' || !Number.isFinite(usedPct)) continue;
     const remTimePct = getRemainingTimePct(v.resets_at, windowSec);
     // 重置时间已过：窗口还没重新开始，传入的用量是上个窗口的旧值，按 0 处理；时间条画满
     const expired = remTimePct == null && v.resets_at != null;
-    bars1.push(usageBar(expired ? 0 : usedPct));
-    bars2.push(timeBar(remTimePct ?? 100, themeRGB));
+    bars1.push(badge(key) + usageBar(expired ? 0 : usedPct));
+    bars2.push(BADGE_PAD + timeBar(remTimePct ?? 100, themeRGB));
   }
 }
 
@@ -233,7 +237,7 @@ const usedTokens = cu.input_tokens != null
   ? (cu.input_tokens || 0) + (cu.cache_creation_input_tokens || 0) + (cu.cache_read_input_tokens || 0)
   : null;
 if (ctxUsedPct == null && usedTokens != null && size > 0) ctxUsedPct = (usedTokens / size) * 100;
-row1.push(usageBar(Number.isFinite(ctxUsedPct) ? ctxUsedPct : 0));
+row1.push(badge('ctx') + usageBar(Number.isFinite(ctxUsedPct) ? ctxUsedPct : 0));
 
 const dir = d.workspace?.current_dir || d.cwd;
 const git = getGit(dir);
