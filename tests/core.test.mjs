@@ -279,3 +279,13 @@ test('内容块：彩色图标 + 深色底的正文', () => {
   assert.equal(plain(c), ' ✳  Fable 5.2M ');
   assert.ok(c.startsWith('\x1b[48;2;251;146;60m'));
 });
+
+test('条的宽度随终端拉伸：5H 取 5 的倍数、7D 取 7 的倍数，都不小于默认宽度', () => {
+  assert.equal(core.stretchBars(0), core.BARS);
+  assert.deepEqual(['ctx', 'h5', 'd7'].map((k) => core.stretchBars(5)[k].w), [13, 15, 14]);
+  const b = core.stretchBars(27);
+  assert.deepEqual([b.ctx.w, b.h5.w, b.h5.seg, b.d7.w, b.d7.seg], [27, 25, 5, 21, 3]);
+  const c = core.stretchBars(35);
+  assert.deepEqual([c.ctx.w, c.h5.w, c.d7.w], [35, 35, 35]);
+  assert.equal(core.visualWidth(core.timeBar(100, c.h5)), 35);
+});
