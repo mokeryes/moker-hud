@@ -3,10 +3,10 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>moker-hud 进度条演示</title>
-<meta name="description" content="Claude Code 和 Antigravity CLI 的两行状态栏，进度条精确到 1%。拖动滑块查看效果。">
+<title>moker-hud 演示</title>
+<meta name="description" content="Claude Code 和 Antigravity CLI 的状态栏：用量、重置时间、会话数据和 git 分支一眼看清，进度条精确到 1%。拖动滑块查看效果。">
 <!--
-  徽章里的字母轮廓取自 Maple Mono ExtraBold（https://github.com/subframe7536/maple-font），
+  徽章里的字母和图标块里的图标，轮廓取自 Maple Mono NF CN ExtraBold（https://github.com/subframe7536/maple-font），
   按 SIL Open Font License 1.1 授权，见仓库 font/OFL.txt。页面其余部分按 MIT 授权。
 -->
 <style>
@@ -31,7 +31,8 @@
   .term-bar span { margin-left:8px; }
   .term-body { padding:22px 20px 20px; overflow:hidden; }
   .screen { font:20px/26px ui-monospace,"SF Mono",Menlo,Consolas,"Liberation Mono",monospace; display:inline-grid; grid-auto-rows:26px; white-space:pre; }
-  .cell { display:flex; align-items:stretch; }
+  .cell { display:flex; align-items:stretch; height:26px; }
+  .cell > span { overflow:hidden; }
   .cell > span { display:inline-block; }
   .sep { color:#475569; }
   .screen svg { display:block; height:26px; }
@@ -64,11 +65,6 @@
   body.shot main { max-width:none; padding:14px 16px 6px; }
   body.shot h1, body.shot .lead, body.shot .repo, body.shot .toolbar, body.shot h2, body.shot .how, body.shot footer,
   body.shot .panel label, body.shot #st-ctx { display:none; }
-  .rule { display:flex; align-items:center; background-repeat:no-repeat; background-position:0 50%; background-size:100% 3px; }
-  .rule .lbl { background:var(--panel); padding:0 1ch; white-space:pre; }
-  .rule .cap { width:.42em; height:.42em; flex:none; }
-  .rule .gap { flex:1; }
-  .rule .edge { width:2ch; flex:none; }
   body.shot .term { margin-top:0; }
   body.shot .panels { margin-top:12px; gap:12px; }
   body.shot .status { min-height:3.4em; margin-top:6px; }
@@ -78,8 +74,8 @@
 </head>
 <body>
 <main>
-  <h1>moker-hud 进度条演示</h1>
-  <p class="lead">Claude Code 和 Antigravity CLI 的状态栏。用量和重置时间画在上下两根紧贴的条上，数值每变化 1%，条的长度就变化一小段；下面一条横线里是本次会话的花费、token 总消耗和输出速度。拖动下面的滑块，或者点"播放"看一个 5 小时窗口里的变化。</p>
+  <h1>moker-hud 演示</h1>
+  <p class="lead">Claude Code 和 Antigravity CLI 的状态栏。上面一块是模型：用量和重置时间画在上下两根紧贴的条上，数值每变化 1%，条的长度就变化一小段，下面挂着本次会话的花费、token 总消耗、输出速度和会话名。下面一块是项目：分支、worktree，以及派出去的每个 worktree 的状态。拖动下面的滑块，或者点"播放"看一个 5 小时窗口里的变化。这里画的是 Claude Code 版。</p>
   <p class="repo"><a href="https://github.com/mokeryes/moker-hud">GitHub 仓库与安装说明 →</a></p>
 
   <div class="term">
@@ -90,6 +86,7 @@
   <div class="toolbar">
     <div class="grp"><button id="play" aria-pressed="false">▶ 播放</button></div>
     <div class="grp"><span class="lbl">场景</span><span id="presets" class="grp"></span></div>
+    <div class="grp"><span class="lbl">项目</span><span id="scenes" class="grp"></span></div>
     <div class="grp"><span class="lbl">画法</span><span id="modes" class="grp"></span></div>
   </div>
 
@@ -119,25 +116,28 @@
 
   <h2>怎么读</h2>
   <ul class="how">
-    <li><b>上面的粗条是用量。</b>从左往右增长，越接近上限颜色越鲜艳。每格分 8 小段，所以 1% 的变化也看得见。</li>
-    <li><b>下面的细线是剩余时间。</b>右端固定，随时间从左边缩短。额度没用过或窗口还没开始时是满的。</li>
+    <li><b>粗条是用量。</b>从左往右增长，越接近上限颜色越鲜艳。每格分 8 小段，所以 1% 的变化也看得见。三个条平分模型名之外的宽度，窗口越宽条越长。</li>
+    <li><b>条下面的细线是剩余时间。</b>右端固定，随时间从左边缩短。额度没用过或窗口还没开始时是满的。</li>
     <li><b>细线分段，数段数就是剩余时间。</b>5H 分 5 段，每段 1 小时；7D 分 7 段，每段 1 天。相邻两段颜色交替，中间留一道缺口。</li>
-    <li><b>上下重叠就是超速。</b>用量条的右端伸到了细线的上方，说明用得比时间走得快；两者之间留有空隙，就是还有余量。</li>
-    <li><b>超速时徽章变红。</b>同时横线右侧会显示按目前的平均速度多久用完。窗口刚开始的 5% 时间里不判定。</li>
-    <li><b>左端的徽章是标签。</b>CTX 是上下文窗口，没有重置时间，所以只有一根条。</li>
-    <li><b>TMP 方块是提示缓存的热度。</b>刚回复完是鲜艳的暖橙，随时间变淡；最后 5 分钟变成亮黄；失效后变灰。缓存有效时下一条消息按一成的价格读上下文，失效后要按全价重写。</li>
-    <li><b>最下面的横线里是会话数据。</b>按官方标价估算的等额 API 花费、token 总消耗（不算缓存读取）、最近一次回复的输出速度。</li>
+    <li><b>上下重叠就是用得比时间快。</b>用量条的右端伸到了细线的上方；两者之间留有空隙，就是还有余量。</li>
+    <li><b>5H 和 7D 的徽章是转速表。</b>颜色表示现在烧得多快：没在用是暗青，刚好能撑到重置是黄绿，照这样只能撑一半时间就是红。</li>
+    <li><b>TMP 方块是提示缓存的热度。</b>它和模型用短线连在一起，因为换模型缓存就失效。刚回复完是鲜艳的暖橙，随时间变淡；最后 5 分钟变成亮黄；失效后变灰。</li>
+    <li><b>模型下面挂着会话数据。</b>按官方标价估算的等额 API 花费、token 总消耗（不算缓存读取）、最近一次回复的输出速度、会话名。</li>
+    <li><b>项目行是一条链。</b>项目、一层层的分支、worktree。当前分支后面是有改动没提交的文件数（●）、领先（↑）和落后（↓）的提交数。分支和 worktree 同名时合成一块，两个图标并排。</li>
+    <li><b>派出去的 worktree 一行一个。</b>挂在当前分支下面，各自带着状态和最近一次提交距今多久，不用切过去就能看到进度。</li>
   </ul>
 
   <footer>
-    徽章里的字母轮廓取自 <a href="https://github.com/subframe7536/maple-font">Maple Mono</a>（OFL 1.1）。
-    真实状态栏里，细线和徽章由项目自带的字体绘制；没装字体时会退回"标准字符"画法，可以用上面的"画法"切换查看。
+    徽章里的字母和图标块里的图标，轮廓取自 <a href="https://github.com/subframe7536/maple-font">Maple Mono</a>（OFL 1.1）。Claude logo 是 Anthropic 的商标。
+    真实状态栏里，细线、徽章、图标块和 logo 由项目自带的字体绘制，色块比行高矮一点，上下两行之间因此有一条缝；没装字体时会退回"标准字符"画法，可以用上面的"画法"切换查看。
   </footer>
 </main>
 
 <script>
-// 徽章字母的轮廓（TrueType 画笔指令），由 font/extract_letters.py 从 Maple Mono ExtraBold 提取
-const LETTERS = {"C":{"bounds":[50,-10,555.7272727272727,740],"path":[["moveTo",[[50,351]]],["qCurveTo",[[50,432],[83,574],[157,679],[273,740],[357,740]]],["qCurveTo",[[401,740],[466,723],[511,694],[539,657],[547,636]]],["qCurveTo",[[559,604],[550,549],[526,537]]],["qCurveTo",[[506,527],[453,541],[438,567]]],["qCurveTo",[[428,584],[387,608],[353,608]]],["qCurveTo",[[308,608],[249,563],[214,492],[200,404],[200,361]]],["qCurveTo",[[200,323],[212,240],[245,170],[306,125],[354,125]]],["qCurveTo",[[371,125],[398,130],[420,139],[436,150],[442,156]]],["qCurveTo",[[462,176],[510,174],[527,157]]],["qCurveTo",[[544,140],[554,83],[533,54]]],["qCurveTo",[[520,36],[481,12],[433,-4],[379,-10],[352,-10]]],["qCurveTo",[[261,-10],[144,52],[76,153],[50,283],[50,351]]],["closePath",[]]]},"T":{"bounds":[40,0,560,730],"path":[["moveTo",[[225,595]]],["lineTo",[[108,595]]],["qCurveTo",[[74,595],[40,629],[40,663]]],["qCurveTo",[[40,697],[73,730],[107,730]]],["lineTo",[[493,730]]],["qCurveTo",[[527,730],[560,697],[560,663]]],["qCurveTo",[[560,629],[526,595],[492,595]]],["lineTo",[[375,595]]],["lineTo",[[375,75]]],["qCurveTo",[[375,37],[338,0],[300,0]]],["qCurveTo",[[262,0],[225,37],[225,75]]],["closePath",[]]]},"X":{"bounds":[57.48148148148148,-10,542.0,740],"path":[["moveTo",[[208,40]]],["qCurveTo",[[195,15],[158,-10],[129,-10]]],["qCurveTo",[[109,-10],[76,2],[58,27],[57,64],[70,88]]],["lineTo",[[219,377]]],["lineTo",[[83,642]]],["qCurveTo",[[70,666],[71,703],[89,728],[122,740],[142,740]]],["qCurveTo",[[171,740],[207,715],[220,690]]],["lineTo",[[300,535]]],["lineTo",[[380,690]]],["qCurveTo",[[393,715],[429,740],[458,740]]],["qCurveTo",[[478,740],[511,728],[529,704],[529,667],[517,642]]],["lineTo",[[381,377]]],["lineTo",[[530,88]]],["qCurveTo",[[542,63],[542,26],[524,2],[491,-10],[471,-10]]],["qCurveTo",[[442,-10],[404,15],[392,40]]],["lineTo",[[300,219]]],["closePath",[]]]},"5":{"bounds":[64.0909090909091,-10,538,730],"path":[["moveTo",[[538,224]]],["qCurveTo",[[538,171],[502,84],[434,23],[337,-10],[276,-10]]],["qCurveTo",[[230,-10],[137,9],[99,28]]],["qCurveTo",[[75,40],[59,90],[73,116]]],["qCurveTo",[[85,139],[135,159],[166,145]]],["qCurveTo",[[189,134],[249,125],[281,125]]],["qCurveTo",[[331,125],[388,176],[388,227]]],["qCurveTo",[[388,254],[364,294],[321,320],[260,333],[223,333]]],["lineTo",[[200,333]]],["qCurveTo",[[149,333],[100,384],[100,435]]],["lineTo",[[100,630]]],["qCurveTo",[[100,681],[149,730],[200,730]]],["lineTo",[[458,730]]],["qCurveTo",[[490,730],[525,695],[525,663]]],["qCurveTo",[[525,631],[490,595],[458,595]]],["lineTo",[[300,595]]],["qCurveTo",[[274,595],[250,570],[250,545]]],["lineTo",[[250,510]]],["qCurveTo",[[250,485],[274,458],[300,458]]],["qCurveTo",[[342,458],[426,438],[495,386],[538,295],[538,224]]],["closePath",[]]]},"H":{"bounds":[66,-10,534,740],"path":[["moveTo",[[384,309]]],["lineTo",[[216,309]]],["lineTo",[[216,65]]],["qCurveTo",[[216,27],[179,-10],[141,-10]]],["qCurveTo",[[103,-10],[66,27],[66,65]]],["lineTo",[[66,665]]],["qCurveTo",[[66,703],[103,740],[141,740]]],["qCurveTo",[[179,740],[216,703],[216,665]]],["lineTo",[[216,449]]],["lineTo",[[384,449]]],["lineTo",[[384,665]]],["qCurveTo",[[384,703],[421,740],[459,740]]],["qCurveTo",[[497,740],[534,703],[534,665]]],["lineTo",[[534,65]]],["qCurveTo",[[534,27],[497,-10],[459,-10]]],["qCurveTo",[[421,-10],[384,27],[384,65]]],["closePath",[]]]},"7":{"bounds":[40,-10,550,730],"path":[["moveTo",[[364,545]]],["qCurveTo",[[368,553],[371,567],[371,572]]],["qCurveTo",[[371,586],[350,595],[328,595]]],["lineTo",[[105,595]]],["qCurveTo",[[72,595],[40,629],[40,662]]],["qCurveTo",[[40,695],[72,730],[105,730]]],["lineTo",[[446,730]]],["qCurveTo",[[499,730],[550,680],[550,631]]],["qCurveTo",[[550,614],[544,588],[539,576]]],["lineTo",[[302,40]]],["qCurveTo",[[291,15],[251,-10],[216,-10]]],["qCurveTo",[[182,-10],[148,14],[148,39]]],["qCurveTo",[[148,50],[154,75],[161,90]]],["closePath",[]]]},"D":{"bounds":[63,0,564,730],"path":[["moveTo",[[153,0]]],["qCurveTo",[[108,0],[63,45],[63,90]]],["lineTo",[[63,640]]],["qCurveTo",[[63,685],[108,730],[153,730]]],["lineTo",[[270,730]]],["qCurveTo",[[356,730],[470,674],[537,576],[564,442],[564,364]]],["qCurveTo",[[564,288],[538,155],[471,57],[357,0],[270,0]]],["closePath",[]],["moveTo",[[213,175]]],["qCurveTo",[[213,155],[233,135],[253,135]]],["lineTo",[[270,135]]],["qCurveTo",[[318,135],[378,177],[410,244],[421,328],[421,370]]],["qCurveTo",[[421,409],[411,490],[379,554],[320,595],[270,595]]],["lineTo",[[253,595]]],["qCurveTo",[[233,595],[213,575],[213,555]]],["closePath",[]]]},"M":{"bounds":[40,-10,560,740],"path":[["moveTo",[[560,60]]],["qCurveTo",[[560,25],[525,-10],[490,-10]]],["qCurveTo",[[455,-10],[420,25],[420,60]]],["lineTo",[[420,560]]],["lineTo",[[372,298]]],["qCurveTo",[[367,269],[330,240],[300,240]]],["qCurveTo",[[270,240],[233,269],[228,298]]],["lineTo",[[180,560]]],["lineTo",[[180,60]]],["qCurveTo",[[180,25],[145,-10],[110,-10]]],["qCurveTo",[[75,-10],[40,25],[40,60]]],["lineTo",[[40,608]]],["qCurveTo",[[40,674],[94,740],[154,740]]],["qCurveTo",[[201,740],[248,700],[256,658]]],["lineTo",[[300,420]]],["lineTo",[[344,658]]],["qCurveTo",[[352,700],[408,740],[452,740]]],["qCurveTo",[[507,740],[560,676],[560,614]]],["closePath",[]]]},"P":{"bounds":[66,-10,570,730],"path":[["moveTo",[[216,286]]],["lineTo",[[216,65]]],["qCurveTo",[[216,27],[178,-10],[140,-10]]],["qCurveTo",[[102,-10],[66,27],[66,65]]],["lineTo",[[66,630]]],["qCurveTo",[[66,681],[115,730],[166,730]]],["lineTo",[[315,730]]],["qCurveTo",[[366,730],[458,702],[529,646],[570,563],[570,509]]],["qCurveTo",[[570,454],[528,371],[458,315],[366,286],[315,286]]],["closePath",[]],["moveTo",[[216,416]]],["lineTo",[[315,416]]],["qCurveTo",[[337,416],[375,427],[404,450],[420,484],[420,508]]],["qCurveTo",[[420,555],[359,600],[315,600]]],["lineTo",[[266,600]]],["qCurveTo",[[241,600],[216,575],[216,550]]],["closePath",[]]]}};
+// 徽章字母和图标的轮廓（TrueType 画笔指令），由 font/extract_letters.py 从 Maple Mono NF CN ExtraBold 提取
+const GLYPHS = {"letters":{"C":{"bounds":[50,-10,555.7,740],"path":[["moveTo",[[50,351]]],["qCurveTo",[[50,432],[83,574],[157,679],[273,740],[357,740]]],["qCurveTo",[[401,740],[466,723],[511,694],[539,657],[547,636]]],["qCurveTo",[[559,604],[550,549],[526,537]]],["qCurveTo",[[506,527],[453,541],[438,567]]],["qCurveTo",[[428,584],[387,608],[353,608]]],["qCurveTo",[[308,608],[249,563],[214,492],[200,404],[200,361]]],["qCurveTo",[[200,323],[212,240],[245,170],[306,125],[354,125]]],["qCurveTo",[[371,125],[398,130],[420,139],[436,150],[442,156]]],["qCurveTo",[[462,176],[510,174],[527,157]]],["qCurveTo",[[544,140],[554,83],[533,54]]],["qCurveTo",[[520,36],[481,12],[433,-4],[379,-10],[352,-10]]],["qCurveTo",[[261,-10],[144,52],[76,153],[50,283],[50,351]]],["closePath",[]]]},"T":{"bounds":[40,0,560,730],"path":[["moveTo",[[225,595]]],["lineTo",[[108,595]]],["qCurveTo",[[74,595],[40,629],[40,663]]],["qCurveTo",[[40,697],[73,730],[107,730]]],["lineTo",[[493,730]]],["qCurveTo",[[527,730],[560,697],[560,663]]],["qCurveTo",[[560,629],[526,595],[492,595]]],["lineTo",[[375,595]]],["lineTo",[[375,75]]],["qCurveTo",[[375,37],[338,0],[300,0]]],["qCurveTo",[[262,0],[225,37],[225,75]]],["closePath",[]]]},"X":{"bounds":[57.5,-10,542.0,740],"path":[["moveTo",[[208,40]]],["qCurveTo",[[195,15],[158,-10],[129,-10]]],["qCurveTo",[[109,-10],[76,2],[58,27],[57,64],[70,88]]],["lineTo",[[219,377]]],["lineTo",[[83,642]]],["qCurveTo",[[70,666],[71,703],[89,728],[122,740],[142,740]]],["qCurveTo",[[171,740],[207,715],[220,690]]],["lineTo",[[300,535]]],["lineTo",[[380,690]]],["qCurveTo",[[393,715],[429,740],[458,740]]],["qCurveTo",[[478,740],[511,728],[529,704],[529,667],[517,642]]],["lineTo",[[381,377]]],["lineTo",[[530,88]]],["qCurveTo",[[542,63],[542,26],[524,2],[491,-10],[471,-10]]],["qCurveTo",[[442,-10],[404,15],[392,40]]],["lineTo",[[300,219]]],["closePath",[]]]},"5":{"bounds":[64.1,-10,538,730],"path":[["moveTo",[[538,224]]],["qCurveTo",[[538,171],[502,84],[434,23],[337,-10],[276,-10]]],["qCurveTo",[[230,-10],[137,9],[99,28]]],["qCurveTo",[[75,40],[59,90],[73,116]]],["qCurveTo",[[85,139],[135,159],[166,145]]],["qCurveTo",[[189,134],[249,125],[281,125]]],["qCurveTo",[[331,125],[388,176],[388,227]]],["qCurveTo",[[388,254],[364,294],[321,320],[260,333],[223,333]]],["lineTo",[[200,333]]],["qCurveTo",[[149,333],[100,384],[100,435]]],["lineTo",[[100,630]]],["qCurveTo",[[100,681],[149,730],[200,730]]],["lineTo",[[458,730]]],["qCurveTo",[[490,730],[525,695],[525,663]]],["qCurveTo",[[525,631],[490,595],[458,595]]],["lineTo",[[300,595]]],["qCurveTo",[[274,595],[250,570],[250,545]]],["lineTo",[[250,510]]],["qCurveTo",[[250,485],[274,458],[300,458]]],["qCurveTo",[[342,458],[426,438],[495,386],[538,295],[538,224]]],["closePath",[]]]},"H":{"bounds":[66,-10,534,740],"path":[["moveTo",[[384,309]]],["lineTo",[[216,309]]],["lineTo",[[216,65]]],["qCurveTo",[[216,27],[179,-10],[141,-10]]],["qCurveTo",[[103,-10],[66,27],[66,65]]],["lineTo",[[66,665]]],["qCurveTo",[[66,703],[103,740],[141,740]]],["qCurveTo",[[179,740],[216,703],[216,665]]],["lineTo",[[216,449]]],["lineTo",[[384,449]]],["lineTo",[[384,665]]],["qCurveTo",[[384,703],[421,740],[459,740]]],["qCurveTo",[[497,740],[534,703],[534,665]]],["lineTo",[[534,65]]],["qCurveTo",[[534,27],[497,-10],[459,-10]]],["qCurveTo",[[421,-10],[384,27],[384,65]]],["closePath",[]]]},"7":{"bounds":[40,-10,550,730],"path":[["moveTo",[[364,545]]],["qCurveTo",[[368,553],[371,567],[371,572]]],["qCurveTo",[[371,586],[350,595],[328,595]]],["lineTo",[[105,595]]],["qCurveTo",[[72,595],[40,629],[40,662]]],["qCurveTo",[[40,695],[72,730],[105,730]]],["lineTo",[[446,730]]],["qCurveTo",[[499,730],[550,680],[550,631]]],["qCurveTo",[[550,614],[544,588],[539,576]]],["lineTo",[[302,40]]],["qCurveTo",[[291,15],[251,-10],[216,-10]]],["qCurveTo",[[182,-10],[148,14],[148,39]]],["qCurveTo",[[148,50],[154,75],[161,90]]],["closePath",[]]]},"D":{"bounds":[63,0,564,730],"path":[["moveTo",[[153,0]]],["qCurveTo",[[108,0],[63,45],[63,90]]],["lineTo",[[63,640]]],["qCurveTo",[[63,685],[108,730],[153,730]]],["lineTo",[[270,730]]],["qCurveTo",[[356,730],[470,674],[537,576],[564,442],[564,364]]],["qCurveTo",[[564,288],[538,155],[471,57],[357,0],[270,0]]],["closePath",[]],["moveTo",[[213,175]]],["qCurveTo",[[213,155],[233,135],[253,135]]],["lineTo",[[270,135]]],["qCurveTo",[[318,135],[378,177],[410,244],[421,328],[421,370]]],["qCurveTo",[[421,409],[411,490],[379,554],[320,595],[270,595]]],["lineTo",[[253,595]]],["qCurveTo",[[233,595],[213,575],[213,555]]],["closePath",[]]]},"M":{"bounds":[40,-10,560,740],"path":[["moveTo",[[560,60]]],["qCurveTo",[[560,25],[525,-10],[490,-10]]],["qCurveTo",[[455,-10],[420,25],[420,60]]],["lineTo",[[420,560]]],["lineTo",[[372,298]]],["qCurveTo",[[367,269],[330,240],[300,240]]],["qCurveTo",[[270,240],[233,269],[228,298]]],["lineTo",[[180,560]]],["lineTo",[[180,60]]],["qCurveTo",[[180,25],[145,-10],[110,-10]]],["qCurveTo",[[75,-10],[40,25],[40,60]]],["lineTo",[[40,608]]],["qCurveTo",[[40,674],[94,740],[154,740]]],["qCurveTo",[[201,740],[248,700],[256,658]]],["lineTo",[[300,420]]],["lineTo",[[344,658]]],["qCurveTo",[[352,700],[408,740],[452,740]]],["qCurveTo",[[507,740],[560,676],[560,614]]],["closePath",[]]]},"P":{"bounds":[66,-10,570,730],"path":[["moveTo",[[216,286]]],["lineTo",[[216,65]]],["qCurveTo",[[216,27],[178,-10],[140,-10]]],["qCurveTo",[[102,-10],[66,27],[66,65]]],["lineTo",[[66,630]]],["qCurveTo",[[66,681],[115,730],[166,730]]],["lineTo",[[315,730]]],["qCurveTo",[[366,730],[458,702],[529,646],[570,563],[570,509]]],["qCurveTo",[[570,454],[528,371],[458,315],[366,286],[315,286]]],["closePath",[]],["moveTo",[[216,416]]],["lineTo",[[315,416]]],["qCurveTo",[[337,416],[375,427],[404,450],[420,484],[420,508]]],["qCurveTo",[[420,555],[359,600],[315,600]]],["lineTo",[[266,600]]],["qCurveTo",[[241,600],[216,575],[216,550]]],["closePath",[]]]}},"icons":{"cost":{"bounds":[34,-120,576,840],"path":[["moveTo",[[576,194]]],["qCurveTo",[[576,152],[552,86],[508,37],[450,6],[415,0]]],["lineTo",[[415,140]]],["qCurveTo",[[424,143],[435,155],[443,172],[446,193],[446,206]]],["qCurveTo",[[446,224],[429,251],[404,270],[376,282],[364,285]]],["lineTo",[[234,324]]],["qCurveTo",[[195,336],[123,368],[68,416],[34,483],[34,530]]],["qCurveTo",[[34,576],[56,646],[96,695],[151,724],[184,730]]],["lineTo",[[184,590]]],["qCurveTo",[[178,585],[170,574],[165,562],[164,548],[164,540]]],["qCurveTo",[[164,524],[179,502],[200,487],[224,478],[234,475]]],["lineTo",[[364,435]]],["qCurveTo",[[410,421],[487,381],[544,323],[576,245],[576,194]]],["closePath",[]],["moveTo",[[364,231]]],["lineTo",[[364,-55]]],["qCurveTo",[[364,-87],[329,-120],[299,-120]]],["qCurveTo",[[269,-120],[234,-87],[234,-55]]],["lineTo",[[234,269]]],["closePath",[]],["moveTo",[[364,490]]],["lineTo",[[234,530]]],["lineTo",[[234,775]]],["qCurveTo",[[234,807],[269,840],[299,840]]],["qCurveTo",[[329,840],[364,807],[364,775]]],["closePath",[]],["moveTo",[[184,0]]],["qCurveTo",[[153,5],[99,34],[58,73],[34,119],[34,142]]],["qCurveTo",[[34,179],[79,210],[107,210]]],["qCurveTo",[[134,210],[156,187],[160,170]]],["qCurveTo",[[161,166],[166,156],[172,148],[180,142],[184,140]]],["closePath",[]],["moveTo",[[415,730]]],["qCurveTo",[[443,725],[490,699],[525,661],[545,617],[545,594]]],["qCurveTo",[[545,562],[515,531],[490,531]]],["qCurveTo",[[472,531],[456,545],[453,553]]],["qCurveTo",[[452,558],[445,569],[436,579],[423,588],[415,590]]],["closePath",[]]]},"tokens":{"bounds":[65,0,550,730],"path":[["moveTo",[[152,0]]],["qCurveTo",[[108,0],[65,43],[65,87]]],["qCurveTo",[[65,109],[77,147],[91,164]]],["lineTo",[[221,333]]],["qCurveTo",[[236,353],[235,392],[219,412]]],["lineTo",[[92,566]]],["qCurveTo",[[78,583],[65,621],[65,643]]],["qCurveTo",[[65,687],[108,730],[152,730]]],["lineTo",[[483,730]]],["qCurveTo",[[517,730],[550,697],[550,663]]],["qCurveTo",[[550,629],[517,595],[483,595]]],["lineTo",[[297,595]]],["qCurveTo",[[271,595],[263,576],[279,556]]],["lineTo",[[365,452]]],["qCurveTo",[[397,413],[399,335],[369,295]]],["lineTo",[[278,175]]],["qCurveTo",[[263,155],[273,135],[298,135]]],["lineTo",[[482,135]]],["qCurveTo",[[516,135],[550,102],[550,68]]],["qCurveTo",[[550,34],[517,0],[483,0]]],["closePath",[]]]},"speed":{"bounds":[15,40,585,520],"path":[["moveTo",[[420,40]]],["lineTo",[[265,40]]],["lineTo",[[432,280]]],["lineTo",[[265,520]]],["lineTo",[[422,520]]],["lineTo",[[585,280]]],["closePath",[]],["moveTo",[[170,40]]],["lineTo",[[15,40]]],["lineTo",[[182,280]]],["lineTo",[[15,520]]],["lineTo",[[172,520]]],["lineTo",[[335,280]]],["closePath",[]]]},"dir":{"bounds":[0,-44,923.0,764],"path":[["moveTo",[[115,-44]]],["qCurveTo",[[68,-44],[0,24],[0,71]]],["lineTo",[[0,648]]],["qCurveTo",[[0,696],[68,764],[115,764]]],["lineTo",[[346,764]]],["qCurveTo",[[402,764],[438,717]]],["lineTo",[[473,671]]],["qCurveTo",[[490,648],[519,648]]],["lineTo",[[808,648]]],["qCurveTo",[[856,648],[924,580],[923,533]]],["lineTo",[[923,71]]],["qCurveTo",[[924,24],[856,-44],[808,-44]]],["closePath",[]]]},"branch":{"bounds":[90,-270,575.3,970],"path":[["moveTo",[[210,-210]]],["qCurveTo",[[210,-240],[180,-270],[150,-270]]],["qCurveTo",[[120,-270],[90,-240],[90,-210]]],["lineTo",[[90,111]]],["qCurveTo",[[90,156],[134,244],[171,271]]],["lineTo",[[316,379]]],["qCurveTo",[[341,397],[370,442],[370,461]]],["lineTo",[[370,616]]],["qCurveTo",[[370,624],[363,631],[355,631]]],["lineTo",[[320,631]]],["qCurveTo",[[290,631],[281,652],[302,673]]],["lineTo",[[409,780]]],["qCurveTo",[[420,791],[440,791],[451,780]]],["lineTo",[[558,673]]],["qCurveTo",[[579,652],[570,631],[540,631]]],["lineTo",[[505,631]]],["qCurveTo",[[497,631],[490,624],[490,616]]],["lineTo",[[490,451]]],["qCurveTo",[[490,414],[450,339],[418,315]]],["lineTo",[[263,200]]],["qCurveTo",[[237,181],[210,129],[210,100]]],["closePath",[]],["moveTo",[[90,910]]],["qCurveTo",[[90,940],[120,970],[150,970]]],["qCurveTo",[[180,970],[210,940],[210,910]]],["lineTo",[[210,453]]],["lineTo",[[90,364]]],["closePath",[]]]},"session":{"bounds":[0,-26.0,789.0,763],"path":[["moveTo",[[0,677]]],["qCurveTo",[[0,713],[52,763],[87,763]]],["lineTo",[[356,763]]],["qCurveTo",[[405,763],[438,730]]],["lineTo",[[755,412]]],["qCurveTo",[[789,378],[789,282],[755,249]]],["lineTo",[[514,8]]],["qCurveTo",[[480,-26],[384,-26],[351,8]]],["lineTo",[[34,326]]],["qCurveTo",[[0,360],[0,407]]],["closePath",[]],["moveTo",[[202,619]]],["qCurveTo",[[178,618],[144,586],[144,538],[178,504],[226,504],[260,538],[260,586],[226,618],[202,619]]],["closePath",[]]]},"worktree":{"bounds":[0,-102,808,821.0],"path":[["moveTo",[[692,215]]],["qCurveTo",[[704,216],[720,232],[721,244]]],["lineTo",[[721,612]]],["lineTo",[[599,735]]],["lineTo",[[346,735]]],["qCurveTo",[[334,734],[318,718],[317,706]]],["lineTo",[[317,244]]],["qCurveTo",[[318,232],[334,216],[346,215]]],["closePath",[]],["moveTo",[[346,129]]],["qCurveTo",[[298,128],[230,196],[231,244]]],["lineTo",[[231,706]]],["qCurveTo",[[230,754],[298,822],[346,821]]],["lineTo",[[599,821]]],["qCurveTo",[[635,821],[660,796]]],["lineTo",[[782,673]]],["qCurveTo",[[808,647],[808,612]]],["lineTo",[[808,244]]],["qCurveTo",[[808,196],[740,128],[692,129]]],["closePath",[]],["moveTo",[[115,590]]],["lineTo",[[173,590]]],["lineTo",[[173,504]]],["lineTo",[[115,504]]],["qCurveTo",[[103,504],[87,488],[87,475]]],["lineTo",[[87,14]]],["qCurveTo",[[87,2],[103,-14],[115,-15]]],["lineTo",[[462,-15]]],["qCurveTo",[[474,-14],[490,2],[490,14]]],["lineTo",[[490,71]]],["lineTo",[[577,71]]],["lineTo",[[577,14]]],["qCurveTo",[[578,-34],[510,-102],[462,-102]]],["lineTo",[[115,-102]]],["qCurveTo",[[68,-102],[0,-34],[0,14]]],["lineTo",[[0,475]]],["qCurveTo",[[0,522],[68,590],[115,590]]],["closePath",[]]]}}};
+// Claude logo 的轮廓（24x24 的 SVG 路径），和 font/claude-logo.svg 相同
+const LOGO = "m4.7144 15.9555 4.7174-2.6471.079-.2307-.079-.1275h-.2307l-.7893-.0486-2.6956-.0729-2.3375-.0971-2.2646-.1214-.5707-.1215-.5343-.7042.0546-.3522.4797-.3218.686.0608 1.5179.1032 2.2767.1578 1.6514.0972 2.4468.255h.3886l.0546-.1579-.1336-.0971-.1032-.0972L6.973 9.8356l-2.55-1.6879-1.3356-.9714-.7225-.4918-.3643-.4614-.1578-1.0078.6557-.7225.8803.0607.2246.0607.8925.686 1.9064 1.4754 2.4893 1.8336.3643.3035.1457-.1032.0182-.0728-.164-.2733-1.3539-2.4467-1.445-2.4893-.6435-1.032-.17-.6194c-.0607-.255-.1032-.4674-.1032-.7285L6.287.1335 6.6997 0l.9957.1336.419.3642.6192 1.4147 1.0018 2.2282 1.5543 3.0296.4553.8985.2429.8318.091.255h.1579v-.1457l.1275-1.706.2368-2.0947.2307-2.6957.0789-.7589.3764-.9107.7468-.4918.5828.2793.4797.686-.0668.4433-.2853 1.8517-.5586 2.9021-.3643 1.9429h.2125l.2429-.2429.9835-1.3053 1.6514-2.0643.7286-.8196.85-.9046.5464-.4311h1.0321l.759 1.1293-.34 1.1657-1.0625 1.3478-.8804 1.1414-1.2628 1.7-.7893 1.36.0729.1093.1882-.0183 2.8535-.607 1.5421-.2794 1.8396-.3157.8318.3886.091.3946-.3278.8075-1.967.4857-2.3072.4614-3.4364.8136-.0425.0304.0486.0607 1.5482.1457.6618.0364h1.621l3.0175.2247.7892.522.4736.6376-.079.4857-1.2142.6193-1.6393-.3886-3.825-.9107-1.3113-.3279h-.1822v.1093l1.0929 1.0686 2.0035 1.8092 2.5075 2.3314.1275.5768-.3218.4554-.34-.0486-2.2039-1.6575-.85-.7468-1.9246-1.621h-.1275v.17l.4432.6496 2.3436 3.5214.1214 1.0807-.17.3521-.6071.2125-.6679-.1214-1.3721-1.9246L14.38 17.959l-1.1414-1.9428-.1397.079-.674 7.2552-.3156.3703-.7286.2793-.6071-.4614-.3218-.7468.3218-1.4753.3886-1.9246.3157-1.53.2853-1.9004.17-.6314-.0121-.0425-.1397.0182-1.4328 1.9672-2.1796 2.9446-1.7243 1.8456-.4128.164-.7164-.3704.0667-.6618.4008-.5889 2.386-3.0357 1.4389-1.882.929-1.0868-.0062-.1579h-.0546l-6.3385 4.1164-1.1293.1457-.4857-.4554.0608-.7467.2307-.2429 1.9064-1.3114Z";
 
 // ---------- 颜色与尺寸 ----------
 const STOPS = [[55,140,130],[45,200,150],[163,230,53],[250,204,21],[251,113,36],[255,45,105]];
@@ -147,40 +147,72 @@ const grad = (t) => {
   return 'rgb(' + STOPS[i].map((c, k) => Math.round(c + (STOPS[i + 1][k] - c) * (s - i))).join(',') + ')';
 };
 const VIOLET = 'rgb(192,132,252)', GOLD = 'rgb(251,191,36)', GRAY = 'rgb(148,163,184)', TRACK = 'rgb(36,46,62)';
-const INDIGO = 'rgb(110,120,255)', ORANGE = 'rgb(249,115,22)', ALERT = 'rgb(255,70,90)', OFFWHITE = 'rgb(226,232,240)';
+const INDIGO = 'rgb(110,120,255)', ORANGE = 'rgb(249,115,22)', OFFWHITE = 'rgb(226,232,240)';
+const LOGO_RGB = 'rgb(251,146,60)', STAT_RGB = 'rgb(181,105,43)', PROJ_RGB = 'rgb(56,189,248)', SEP = 'rgb(71,85,105)';
+const DIRTY = 'rgb(251,191,36)', AHEAD = 'rgb(74,222,128)', BEHIND = 'rgb(251,146,60)', DIM = 'rgb(110,125,145)';
 const CW = 12, CH = 26, EW = CW / 8;   // 格宽、行高、小段宽
-// 每根条的格数和分段，和真实脚本一致：5H 分 5 段（每段 3 格 = 1 小时），7D 分 7 段（每段 2 格 = 1 天）
+const COLS = 88;                        // 演示里的终端宽度（格）
+const INSET = 1 / 12;                   // “矮”色块上下各缩进行高的多少
+// 特写里用的默认宽度；状态栏里的宽度是按终端宽度拉伸出来的
 const BARS = {
   ctx: { w: 13 },
   h5: { w: 15, seg: 3, colors: [VIOLET, INDIGO] },
   d7: { w: 14, seg: 2, colors: [GOLD, ORANGE] },
 };
+// 三个条平分模型单位之外的空间；5H 的宽度取 5 的倍数、7D 取 7 的倍数，这样时间线的每一段都是整数格
+function stretchBars(each) {
+  const s5 = Math.max(3, Math.floor(each / 5)), s7 = Math.max(2, Math.floor(each / 7));
+  return { ctx: { w: Math.max(13, each) }, h5: { ...BARS.h5, w: s5 * 5, seg: s5 }, d7: { ...BARS.d7, w: s7 * 7, seg: s7 } };
+}
 // 数值换算成小段：和真实脚本一致，1% 至少前进 1 小段，100% 正好填满
 const toE = (pct, W) => pct > 0 ? Math.max(1, Math.round(Math.min(100, pct) * W * 8 / 100)) : 0;
 
-const state = { ctx: 17, u5: 42, r5: 50, u7: 30, r7: 60, cache: 40, font: true, playing: false };
+const state = { ctx: 17, u5: 42, r5: 50, u7: 30, r7: 60, cache: 40, font: true, playing: false, scene: 'main', recent: null };
 const presets = [
   ['节奏正常', { ctx: 17, u5: 42, r5: 50, u7: 30, r7: 60, cache: 40 }],
   ['刚开始', { ctx: 3, u5: 1, r5: 97, u7: 14, r7: 37, cache: 60 }],
   ['没用过', { ctx: 0, u5: 0, r5: 100, u7: 0, r7: 100, cache: 60 }],
-  ['超速', { ctx: 60, u5: 70, r5: 60, u7: 85, r7: 40, cache: 4 }],
+  ['用得猛', { ctx: 60, u5: 70, r5: 60, u7: 85, r7: 40, cache: 4 }],
   ['快用完', { ctx: 96, u5: 97, r5: 12, u7: 99, r7: 3, cache: 0 }],
 ];
+// 项目区块的三种情况
+const scenes = {
+  main: ['主会话', { chain: ['main'], dirty: 4, ahead: 1, children: [
+    { branch: 'feat/login', worktree: 'login', dirty: 2, ahead: 5, behind: 1, ago: '3 分钟前' },
+    { branch: 'feat/payment', worktree: 'payment', ahead: 3, ago: '25 分钟前' },
+    { branch: 'hotfix/timeout', worktree: 'prod-fix', dirty: 1, ago: '2 小时前' },
+  ] }],
+  worker: ['从会话', { chain: ['main', 'feat/login'], worktree: 'login', dirty: 2, ahead: 5, behind: 1 }],
+  plain: ['普通项目', { chain: ['main'], dirty: 1 }],
+};
 
 // ---------- 绘图 ----------
+// 每个部件是 [HTML, 占几格]。一行就是一串部件，这样可以像真实脚本那样按格子算位置
 const box = (cells, inner, vb) => `<svg style="width:${cells}ch" viewBox="${vb || `0 0 ${cells * CW} ${CH}`}" preserveAspectRatio="none" aria-hidden="true">${inner}</svg>`;
 const rect = (x, y, w, h, fill) => w > 0 && h > 0 ? `<rect x="${x}" y="${y}" width="${w}" height="${h}" fill="${fill}" shape-rendering="crispEdges"/>` : '';
+const textWidth = (s) => [...s].reduce((a, c) => a + (c.codePointAt(0) >= 0x2e80 ? 2 : 1), 0);
+const T = (color, s, bold) => [`<span style="width:${textWidth(s)}ch;color:${color}${bold ? ';font-weight:700' : ''}${state.font ? '' : `;background:${TRACK}`}">${s}</span>`, textWidth(s)];
+const plain = (color, s) => [`<span style="width:${textWidth(s)}ch;color:${color}">${s}</span>`, textWidth(s)];
+const pad = (n) => [n > 0 ? `<span style="width:${n}ch"></span>` : '', Math.max(0, n)];
+const join = (parts) => [parts.map((p) => p[0]).join(''), parts.reduce((a, p) => a + p[1], 0)];
+// 色块的上下边：自带字体画法是矮的，上下各留一条缝；标准字符画法是整行高
+const blockTop = () => (state.font ? CH * INSET : 0), blockTall = () => CH - 2 * blockTop();
 
-// 用量条：整行高，带等高背景
+// 连线：粗短线（模型━━缓存、项目━━分支）、细线（数据块之间）、拐角和树形线
+const link = () => [box(2, rect(0, CH / 2 - 1.5, 2 * CW, 3, SEP)), 2];
+const dash = (n) => [box(n, rect(0, CH / 2 - 0.75, n * CW, 1.5, SEP)), n];
+const elbow = (tee) => [box(2, rect(CW / 2 - 0.75, 0, 1.5, tee ? CH : CH / 2 + 0.75, SEP) + rect(CW / 2, CH / 2 - 0.75, CW * 1.5, 1.5, SEP)), 2];
+
+// 用量条。自带字体画法：条身和背景都是矮色块，末端那一格里没填满的部分露出终端的底色
 function usageBar(pct, { w: W }) {
-  const u = toE(pct, W);
-  let out = rect(0, 0, W * CW, CH, TRACK);
+  const u = toE(pct, W), y = blockTop(), h = blockTall();
+  let out = '';
   for (let i = 0; i < W; i++) {
     const f = Math.max(0, Math.min(8, u - 8 * i));
-    if (f === 0) break;
-    out += rect(i * CW, 0, f * EW, CH, grad(i / (W - 1)));
+    if (!state.font || f === 0) out += rect(i * CW, y, CW, h, TRACK);
+    if (f > 0) out += rect(i * CW, y, f * EW, h, grad(i / (W - 1)));
   }
-  return box(W, out);
+  return [box(W, out), W];
 }
 
 // 时间线：右侧是剩余时间，按段两色交替（最右一段是主题色）。
@@ -197,7 +229,7 @@ function timeLine(remPct, { w: W, seg, colors }) {
       out += rect((8 * i + from) * EW, 0, (8 - from) * EW, CH / 8, color);
     } else out += rect((8 * i + s) * EW, 0, (8 - s) * EW, s ? CH : CH / 2, color);
   }
-  return box(W, out);
+  return [box(W, out), W];
 }
 
 // 把 TrueType 画笔指令转成 SVG 路径（qCurveTo 的连续控制点之间有隐含的曲线端点）
@@ -217,40 +249,65 @@ function penToPath(ops, tx) {
   }
   return d;
 }
-// 徽章：整格高的实心色块，字母竖排镂空。几何和 font/build_font.py 里的 badge_glyph 一致
+// 字体坐标：一格宽 600，从 -300 到 1020；y 向上，SVG 的 y 向下。几何和 font/build_font.py 一致
 const ADV = 600, TOP = 1020, BOTTOM = -300, CELL_H = TOP - BOTTOM;
-const badgeCache = {};
+const blockEdges = () => (state.font ? [BOTTOM + CELL_H * INSET, TOP - CELL_H * INSET] : [BOTTOM, TOP]);
+const cache = {};
+// 徽章：实心色块，字母竖排镂空。只有自带字体画法才有
 function badge(label, color) {
-  if (!badgeCache[label]) {
-    const x1 = ADV * 0.9, padX = x1 * 0.13, padY = CELL_H * 0.065, gap = CELL_H * 0.05, n = label.length;
-    const slotW = x1 - 2 * padX, slotH = (CELL_H - 2 * padY - (n - 1) * gap) / n;
-    let d = `M0,0L${x1},0L${x1},${CELL_H}L0,${CELL_H}Z`;
+  const key = `b${label}`;
+  if (!cache[key]) {
+    const [b, t] = [BOTTOM + CELL_H * INSET, TOP - CELL_H * INSET], height = t - b;
+    const x1 = ADV * 0.9, padX = x1 * 0.13, padY = height * 0.065, gap = height * 0.05, n = label.length;
+    const slotW = x1 - 2 * padX, slotH = (height - 2 * padY - (n - 1) * gap) / n;
+    let d = `M0,${TOP - t}L${x1},${TOP - t}L${x1},${TOP - b}L0,${TOP - b}Z`;
     [...label].forEach((ch, k) => {
-      const { bounds: [lx0, ly0, lx1, ly1], path } = LETTERS[ch];
+      const { bounds: [lx0, ly0, lx1, ly1], path } = GLYPHS.letters[ch];
       const sx = slotW / (lx1 - lx0), sy = slotH / (ly1 - ly0);
-      const slotBottom = TOP - padY - k * (slotH + gap) - slotH;
-      // 字体坐标 y 向上，SVG 坐标 y 向下
+      const slotBottom = t - padY - k * (slotH + gap) - slotH;
       d += penToPath(path, ([x, y]) => [+(padX + (x - lx0) * sx).toFixed(1), +(TOP - (slotBottom + (y - ly0) * sy)).toFixed(1)]);
     });
-    badgeCache[label] = d;
+    cache[key] = d;
   }
-  return box(1, `<path d="${badgeCache[label]}" fill="${color}" fill-rule="evenodd"/>`, `0 0 ${ADV} ${CELL_H}`);
+  return [box(1, `<path d="${cache[key]}" fill="${color}" fill-rule="evenodd"/>`, `0 0 ${ADV} ${CELL_H}`), 1];
+}
+// 图标块：色块里镂空出图标。names 是一个图标（3 格宽）或两个并排（5 格宽）
+function iconBlock(names, color) {
+  const cells = names.length === 2 ? 5 : 3, key = `i${names.join('+')}${state.font ? 1 : 0}`;
+  if (!cache[key]) {
+    const [b, t] = blockEdges();
+    let d = `M0,${TOP - t}L${cells * ADV},${TOP - t}L${cells * ADV},${TOP - b}L0,${TOP - b}Z`;
+    const centers = names.length === 2 ? [ADV * 1.45, ADV * 3.55] : [ADV * 1.5];
+    names.forEach((name, i) => {
+      const { bounds: [x0, y0, x1, y1], path } = GLYPHS.icons[name];
+      const s = Math.min(1, 0.66 * (t - b) / (y1 - y0), 1.45 * ADV / (x1 - x0));
+      d += penToPath(path, ([x, y]) => [+(centers[i] + s * (x - (x0 + x1) / 2)).toFixed(1), +(TOP - ((t + b) / 2 + s * (y - (y0 + y1) / 2))).toFixed(1)]);
+    });
+    cache[key] = d;
+  }
+  return [box(cells, `<path d="${cache[key]}" fill="${color}" fill-rule="evenodd"/>`, `0 0 ${cells * ADV} ${CELL_H}`), cells];
+}
+// 内容块：图标块 + 正文。标准字符画法里正文有深色底
+const chip = (names, color, parts) => join([iconBlock(names, color), T('', ' '), ...parts.filter((p) => p[1]), T('', ' ')]);
+// 模型块：自带字体画法是橙色的 Claude logo，标准字符画法是橙色块里的 ✳
+function modelChip() {
+  const size = 2 * ADV, s = size / 24;
+  const head = state.font
+    ? [box(3, `<path d="${LOGO}" fill="${LOGO_RGB}" transform="translate(${1.5 * ADV - size / 2},${CELL_H / 2 - size / 2}) scale(${s})"/>`, `0 0 ${3 * ADV} ${CELL_H}`), 3]
+    : [`<span style="width:3ch;background:${LOGO_RGB};color:rgb(15,23,42);text-align:center">✳</span>`, 3];
+  return join([head, T('', ' '), T('rgb(241,245,249)', 'Fable 5.2', true), T(DIM, '·'), T('rgb(56,189,248)', 'M', true), T('', ' ')]);
 }
 
-// 超速判定和预计用完时间，和真实脚本一致：已用比例超过已过时间比例才算，窗口前 5% 不判定
-function paceOf(used, rem, windowSec) {
+// 转速表：倍速 = 消耗速度 ÷ 刚好撑到重置的速度。播放时用最近的速度，否则用窗口到目前为止的平均速度
+function speedOf(used, rem, recent) {
   const elapsed = 100 - rem;
-  if (elapsed < 5 || !(used > elapsed)) return null;
-  if (used >= 100) return { eta: 0 };
-  return { eta: (100 - used) * (windowSec * elapsed / 100) / used };
+  if (used <= 0 || rem <= 0) return 0;
+  const sustainable = (100 - used) / rem;                 // 每过 1% 的时间，最多能用百分之几
+  if (sustainable <= 0) return 2;
+  const rate = recent != null ? recent : (elapsed > 0 ? used / elapsed : 0);
+  return rate / sustainable;
 }
-function fmtDuration(sec) {
-  const m = Math.max(1, Math.round(sec / 60));
-  if (m < 60) return `${m}m`;
-  if (m < 1440) return `${Math.floor(m / 60)}h${m % 60 ? `${m % 60}m` : ''}`;
-  const h = Math.round(m / 60);
-  return `${Math.floor(h / 24)}d${h % 24 ? `${h % 24}h` : ''}`;
-}
+const tach = (speed) => grad(Math.min(1, speed / 2));
 // 提示缓存的热度方块：min = 还剩几分钟（缓存寿命按 1 小时算）。每 1% 一档颜色，最后 5 分钟是警示色，失效后变灰
 function cacheColor(min) {
   if (min <= 0) return 'rgb(92,102,118)';
@@ -258,69 +315,73 @@ function cacheColor(min) {
   const t = (Math.max(1, Math.min(100, Math.ceil(min / 60 * 100))) - 1) / 99;
   return 'rgb(' + [140, 96, 80].map((c, k) => Math.round(c + ([255, 110, 30][k] - c) * t)).join(',') + ')';
 }
-const cacheSquare = () => (state.font ? badge('TMP', OFFWHITE) : '') + box(2, rect(0, 0, 2 * CW, CH, cacheColor(state.cache)));
-
-// 第三行的横线：左边是会话数据，超速时右边是预计多久用完。线是和用量条同一组颜色的渐变
-const fmtTok = (n) => n >= 1e6 ? `${(n / 1e6).toFixed(1)}M` : `${Math.round(n / 1e3)}K`;
-function ruleRow(alerts) {
-  const stops = STOPS.map((c, i) => `rgb(${c.join(',')}) ${i / (STOPS.length - 1) * 100}%`).join(',');
-  // 演示用的数据：随 5H 用量一起涨
-  const stats = [`$${(0.18 + state.u5 * 0.052).toFixed(2)}`, `${fmtTok(38000 + state.u5 * 9100)} tok`, `${56 + Math.round(state.u5 * 7) % 19} t/s`];
-  const label = (html) => `<i class="cap"></i><span class="lbl">${html}</span><i class="cap"></i>`;
-  const dot = `<span style="color:var(--dim)"> · </span>`;
-  let out = `<span class="edge"></span>` + label(stats.map((x) => `<span style="color:rgb(203,213,225)">${x}</span>`).join(dot)) + `<span class="gap"></span>`;
-  if (alerts.length) {
-    const a = alerts[0];
-    out += label(`<span style="color:${ALERT}">${a.name} ${a.eta <= 0 ? '已用完' : `约 ${fmtDuration(a.eta)} 后用完`}</span>`) + `<span class="edge"></span>`;
-  }
-  return `<div class="cell rule" style="grid-column:1 / span 3;grid-row:3;background-image:linear-gradient(to right,${stops})">${out}</div>`;
-}
-// 横线两端的小方块取它所在位置的渐变色
-function paintCaps() {
-  document.querySelectorAll('.rule').forEach((r) => r.querySelectorAll('.cap').forEach((c) => {
-    c.style.background = grad((c.offsetLeft - r.offsetLeft + c.offsetWidth / 2) / r.offsetWidth);
-  }));
-}
+const cacheSquare = () => join([...(state.font ? [badge('TMP', OFFWHITE)] : []), [box(2, rect(0, blockTop(), 2 * CW, blockTall(), cacheColor(state.cache))), 2]]);
 
 // ---------- 状态栏 ----------
-const S = (color, s, bold) => `<span style="color:${color}${bold ? ';font-weight:700' : ''}">${s}</span>`;
-const SEP = `<span class="sep"> │ </span>`;
-const ico = (color, d) => `<svg style="width:1ch" viewBox="0 0 10 26" aria-hidden="true"><path d="${d}" fill="${color}"/></svg>`;
-const model = S('rgb(251,146,60)', '✳ ') + S('rgb(241,245,249)', 'Fable 5.2', true) + S('rgb(110,125,145)', '·') + S('rgb(56,189,248)', 'M', true);
-const session = ico('rgb(244,114,182)', 'M1 9h5l3.5 4.5L6 18H1z') + S('rgb(244,114,182)', ' hud-dev');
-const project = ico('rgb(203,213,225)', 'M0.5 9h3.5l1 1.5h4.5v7.5h-9z') + S('rgb(203,213,225)', ' moker-hud');
-const git = S('rgb(56,189,248)', '⎇ main') + S('rgb(251,191,36)', '●') + S('rgb(74,222,128)', ' ↑2');
-const cell = (html, col, row) => `<div class="cell" style="grid-column:${col};grid-row:${row}">${html}</div>`;
+const fmtTok = (n) => n >= 1e6 ? `${(n / 1e6).toFixed(1)}M` : `${Math.round(n / 1e3)}K`;
+const cut = (s, max) => (s.length > max ? `${s.slice(0, Math.max(1, max - 1))}…` : s);
+const gitState = (g) => [T(DIRTY, g.dirty ? ` ●${g.dirty}` : ''), T(AHEAD, g.ahead ? ` ↑${g.ahead}` : ''), T(BEHIND, g.behind ? ` ↓${g.behind}` : '')];
+const sameName = (branch, wt) => !!wt && (branch === wt || branch.endsWith(`/${wt}`));
+const line = (parts) => `<div class="cell">${join(parts)[0]}</div>`;
 
 function screen() {
-  const b = (label, color) => state.font ? badge(label, color) : '';        // 没装字体时不显示徽章
-  const pad = state.font ? `<span style="width:1ch"></span>` : '';          // 时间线前面补一格，和徽章对齐
-  const p5 = paceOf(state.u5, state.r5, 5 * 3600), p7 = paceOf(state.u7, state.r7, 7 * 86400);
-  const alerts = [p5 && { name: '5H', ...p5 }, p7 && { name: '7D', ...p7 }].filter(Boolean).sort((x, y) => x.eta - y.eta);
-  return `<div class="screen" role="img" aria-label="状态栏示意">`
-    + cell(model + SEP + session + SEP + cacheSquare() + SEP + b('CTX', GRAY) + usageBar(state.ctx, BARS.ctx), 1, 1)
-    + cell(SEP + b('5H', p5 ? ALERT : VIOLET) + usageBar(state.u5, BARS.h5), 2, 1)
-    + cell(SEP + b('7D', p7 ? ALERT : GOLD) + usageBar(state.u7, BARS.d7), 3, 1)
-    + cell(project + SEP + git, 1, 2)
-    + cell(SEP + pad + timeLine(state.r5, BARS.h5), 2, 2)
-    + cell(SEP + pad + timeLine(state.r7, BARS.d7), 3, 2)
-    + ruleRow(alerts)
-    + `</div>`;
+  const b = (label, color) => (state.font ? badge(label, color) : pad(0));   // 没装字体时不显示徽章
+  const badgeW = state.font ? 1 : 0;
+  // 第一行：模型━━缓存、上下文、5H、7D。三个条平分剩下的空间，零头均分到间隔里
+  const head = join([modelChip(), link(), cacheSquare()]);
+  const B = stretchBars(Math.floor((COLS - head[1] - 9) / 3) - badgeW);
+  const s5 = speedOf(state.u5, state.r5, state.recent), s7 = speedOf(state.u7, state.r7, null);
+  const units = [head, join([b('CTX', GRAY), usageBar(state.ctx, B.ctx)]), join([b('5H', tach(s5)), usageBar(state.u5, B.h5)]), join([b('7D', tach(s7)), usageBar(state.u7, B.d7)])];
+  const free = COLS - units.reduce((a, u) => a + u[1], 0), gap = Math.floor(free / 3);
+  const at = [];
+  const row1 = [];
+  let x = 0;
+  units.forEach((u, i) => {
+    at.push(x); row1.push(u); x += u[1];
+    if (i < 3) { const g = gap + (i < free - gap * 3 ? 1 : 0); row1.push(pad(g)); x += g; }
+  });
+
+  // 第二行：拐角线后面是花费、token、速度、会话名；右边是 5H / 7D 的时间线，在各自的用量条正下方
+  const stats = [['cost', (0.18 + state.u5 * 0.052).toFixed(2)], ['tokens', fmtTok(38000 + state.u5 * 9100)], ['speed', `${56 + Math.round(state.u5 * 7) % 19} t/s`]];
+  const row2 = [pad(1), elbow(false)];
+  stats.forEach(([icon, text], i) => { if (i) row2.push(dash(2)); row2.push(chip([icon], STAT_RGB, [T(OFFWHITE, text)])); });
+  const room = at[2] - 2 - join(row2)[1] - 2 - 5;
+  if (room >= 4) row2.push(dash(2), chip(['session'], STAT_RGB, [T(OFFWHITE, cut('hud-dev', room))]));
+  row2.push(pad(at[2] + badgeW - join(row2)[1]), timeLine(state.r5, B.h5));
+  row2.push(pad(at[3] + badgeW - join(row2)[1]), timeLine(state.r7, B.d7));
+
+  // 项目区块：项目 ━━ 分支 … ━━ worktree；从当前分支派出去的 worktree 一行一个
+  const g = scenes[state.scene][1];
+  const chain = [chip(['dir'], PROJ_RGB, [T(OFFWHITE, 'moker-hud')])];
+  let anchor = 0;
+  g.chain.forEach((name, i) => {
+    const last = i === g.chain.length - 1;
+    if (last) anchor = join(chain)[1] + 2 * chain.length - (chain.length ? 0 : 2) + 1;
+    chain.push(chip(last && sameName(name, g.worktree) ? ['branch', 'worktree'] : ['branch'], PROJ_RGB, last ? [T(OFFWHITE, name, true), ...gitState(g)] : [T(OFFWHITE, name)]));
+  });
+  if (g.worktree && !sameName(g.chain.at(-1), g.worktree)) chain.push(chip(['worktree'], PROJ_RGB, [T(OFFWHITE, g.worktree)]));
+  const row4 = chain.flatMap((c, i) => (i ? [link(), c] : [c]));
+  const kids = (g.children || []).map((k, i, all) => {
+    const merged = sameName(k.branch, k.worktree);
+    const parts = [pad(anchor), elbow(i < all.length - 1), chip(merged ? ['branch', 'worktree'] : ['branch'], PROJ_RGB, [T(OFFWHITE, k.branch), ...gitState(k)])];
+    if (!merged) parts.push(link(), chip(['worktree'], PROJ_RGB, [T(OFFWHITE, k.worktree)]));
+    parts.push(plain(DIM, ` ${k.ago}`));
+    return line(parts);
+  });
+  return `<div class="screen" role="img" aria-label="状态栏示意">${line(row1)}${line(row2)}<div class="cell"></div>${line(row4)}${kids.join('')}</div>`;
 }
 
 // 面板里的特写：单独一根条（徽章 + 用量 + 时间线）
 function closeup(label, color, used, rem, bar) {
-  const b = state.font ? badge(label, color) : '';
-  const pad = state.font ? `<span style="width:1ch"></span>` : '';
-  return `<div class="screen">` + cell(b + usageBar(used, bar), 1, 1)
-    + cell(rem == null ? '' : pad + timeLine(rem, bar), 1, 2) + `</div>`;
+  const b = state.font ? badge(label, color) : pad(0);
+  return `<div class="screen">${line([b, usageBar(used, bar)])}${rem == null ? '' : line([pad(state.font ? 1 : 0), timeLine(rem, bar)])}</div>`;
 }
 
 // ---------- 说明文字 ----------
 function pace(used, rem) {
   const elapsed = 100 - rem, diff = used - elapsed;
   if (used === 0) return ['还没用过，时间线是满的。', ''];
-  if (diff > 0) return [`超速：时间过了 ${elapsed}%，额度已用 ${used}%，多用了 ${diff}%。`, 'warn'];
+  if (diff > 0) return [`用得比时间快：时间过了 ${elapsed}%，额度已用 ${used}%，多用了 ${diff}%。`, 'warn'];
   if (diff === 0) return [`正好踩在节奏上：时间过了 ${elapsed}%，额度也用了 ${used}%。`, 'ok'];
   return [`节奏正常：时间过了 ${elapsed}%，额度只用了 ${used}%，还有 ${-diff}% 的余量。`, 'ok'];
 }
@@ -329,11 +390,13 @@ function pace(used, rem) {
 const $ = (id) => document.getElementById(id);
 const keys = ['ctx', 'u5', 'r5', 'u7', 'r7'];
 $('presets').innerHTML = presets.map(([name], i) => `<button data-p="${i}">${name}</button>`).join('');
+$('scenes').innerHTML = Object.entries(scenes).map(([key, [name]]) => `<button data-s="${key}">${name}</button>`).join('');
 $('modes').innerHTML = `<button data-f="1">自带字体</button><button data-f="0">标准字符</button>`;
 
 function render() {
   for (const k of keys) { $('s-' + k).value = state[k]; $('v-' + k).textContent = Math.round(state[k]) + '%'; }
   document.querySelectorAll('[data-f]').forEach((b) => b.classList.toggle('on', (b.dataset.f === '1') === state.font));
+  document.querySelectorAll('[data-s]').forEach((b) => b.classList.toggle('on', b.dataset.s === state.scene));
   $('play').textContent = state.playing ? '❚❚ 暂停' : '▶ 播放';
   $('play').classList.toggle('on', state.playing);
   $('play').setAttribute('aria-pressed', state.playing);
@@ -341,12 +404,11 @@ function render() {
   $('v-cache').textContent = state.cache <= 0 ? '已失效' : Math.round(state.cache) + ' 分钟';
   $('screen').innerHTML = screen();
   fit();
-  paintCaps();
   // 标准字符画法的时间线端点是全高的，特写区要留出两行的高度
   document.querySelectorAll('.closeup').forEach((el) => { el.style.height = state.font ? '52px' : '84px'; });
   $('cu-ctx').innerHTML = closeup('CTX', GRAY, state.ctx, null, BARS.ctx);
-  $('cu-5').innerHTML = closeup('5H', paceOf(state.u5, state.r5, 5 * 3600) ? ALERT : VIOLET, state.u5, state.r5, BARS.h5);
-  $('cu-7').innerHTML = closeup('7D', paceOf(state.u7, state.r7, 7 * 86400) ? ALERT : GOLD, state.u7, state.r7, BARS.d7);
+  $('cu-5').innerHTML = closeup('5H', tach(speedOf(state.u5, state.r5, state.recent)), state.u5, state.r5, BARS.h5);
+  $('cu-7').innerHTML = closeup('7D', tach(speedOf(state.u7, state.r7, null)), state.u7, state.r7, BARS.d7);
   $('st-ctx').textContent = `条长 ${toE(state.ctx, BARS.ctx.w)} / ${BARS.ctx.w * 8} 小段`;
   for (const [id, u, r] of [['st-5', state.u5, state.r5], ['st-7', state.u7, state.r7]]) {
     const [msg, cls] = pace(Math.round(u), Math.round(r));
@@ -360,6 +422,7 @@ document.addEventListener('click', (e) => {
   const b = e.target.closest('button'); if (!b) return;
   if (b.id === 'play') { state.playing ? stop() : start(); render(); return; }
   if (b.dataset.p) { stop(); Object.assign(state, presets[+b.dataset.p][1]); }
+  if (b.dataset.s) state.scene = b.dataset.s;
   if (b.dataset.f) state.font = b.dataset.f === '1';
   render();
 });
@@ -373,11 +436,12 @@ function start() {
   last = performance.now();
   timer = requestAnimationFrame(tick);
 }
-function stop() { state.playing = false; if (timer) cancelAnimationFrame(timer); timer = null; }
+function stop() { state.playing = false; state.recent = null; if (timer) cancelAnimationFrame(timer); timer = null; }
 function tick(now) {
   const dt = Math.min(0.1, (now - last) / 1000); last = now;
   const step = dt / 24 * 100;                      // 这一帧过去了窗口的百分之几
   if (Math.random() < dt * 0.6) burst = 0.2 + Math.random() * 2.2;   // 偶尔换一种使用强度
+  state.recent = burst;                            // 转速表看的是最近的速度
   state.r5 -= step;
   const used = step * burst;
   state.u5 = Math.min(100, state.u5 + used);
@@ -401,11 +465,14 @@ function fit() {
 }
 window.addEventListener('resize', fit);
 
-// 网址参数：?ctx=17&u5=42&r5=50&u7=30&r7=60 指定初始数值；cache=40 是提示缓存还剩几分钟；font=0 用标准字符画法；
+// 网址参数：?ctx=17&u5=42&r5=50&u7=30&r7=60 指定初始数值；cache=40 是提示缓存还剩几分钟；recent=1.5 是 5H 最近的倍速；
+// scene=main|worker|plain 选项目区块的情况；font=0 用标准字符画法；
 // shot=1 只保留状态栏和三根条（tools/make_demo_gif.py 用它来截取 README 里的动图）
 const query = new URLSearchParams(location.search);
 for (const k of keys) if (query.has(k)) state[k] = Math.max(0, Math.min(100, parseFloat(query.get(k)) || 0));
 if (query.has('cache')) state.cache = Math.max(-1, Math.min(60, parseFloat(query.get('cache')) || 0));
+if (query.has('recent')) state.recent = Math.max(0, parseFloat(query.get('recent')) || 0);
+if (scenes[query.get('scene')]) state.scene = query.get('scene');
 if (query.get('font') === '0') state.font = false;
 if (query.has('shot')) document.body.classList.add('shot');
 render();
