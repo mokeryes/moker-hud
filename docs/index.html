@@ -64,6 +64,11 @@
   body.shot main { max-width:none; padding:14px 16px 6px; }
   body.shot h1, body.shot .lead, body.shot .repo, body.shot .toolbar, body.shot h2, body.shot .how, body.shot footer,
   body.shot .panel label, body.shot #st-ctx { display:none; }
+  .rule { display:flex; align-items:center; background-repeat:no-repeat; background-position:0 50%; background-size:100% 3px; }
+  .rule .lbl { background:var(--panel); padding:0 1ch; white-space:pre; }
+  .rule .cap { width:.42em; height:.42em; flex:none; }
+  .rule .gap { flex:1; }
+  .rule .edge { width:2ch; flex:none; }
   body.shot .term { margin-top:0; }
   body.shot .panels { margin-top:12px; gap:12px; }
   body.shot .status { min-height:3.4em; margin-top:6px; }
@@ -74,7 +79,7 @@
 <body>
 <main>
   <h1>moker-hud 进度条演示</h1>
-  <p class="lead">Claude Code 和 Antigravity CLI 的两行状态栏。用量和重置时间画在上下两根紧贴的条上，数值每变化 1%，条的长度就变化一小段。拖动下面的滑块，或者点"播放"看一个 5 小时窗口里的变化。</p>
+  <p class="lead">Claude Code 和 Antigravity CLI 的状态栏。用量和重置时间画在上下两根紧贴的条上，数值每变化 1%，条的长度就变化一小段；下面一条横线里是本次会话的花费、token 总消耗和输出速度。拖动下面的滑块，或者点"播放"看一个 5 小时窗口里的变化。</p>
   <p class="repo"><a href="https://github.com/mokeryes/moker-hud">GitHub 仓库与安装说明 →</a></p>
 
   <div class="term">
@@ -93,6 +98,7 @@
       <h3><span class="dot" style="background:#94a3b8"></span>CTX 上下文</h3>
       <div class="closeup" id="cu-ctx"></div>
       <label>已用 <b id="v-ctx"></b><input type="range" min="0" max="100" step="1" id="s-ctx" aria-label="上下文已用百分比"></label>
+      <label>提示缓存还剩 <b id="v-cache"></b><input type="range" min="0" max="60" step="1" id="s-cache" aria-label="提示缓存剩余分钟数"></label>
       <div class="status dim" id="st-ctx"></div>
     </div>
     <div class="panel">
@@ -117,7 +123,10 @@
     <li><b>下面的细线是剩余时间。</b>右端固定，随时间从左边缩短。额度没用过或窗口还没开始时是满的。</li>
     <li><b>细线分段，数段数就是剩余时间。</b>5H 分 5 段，每段 1 小时；7D 分 7 段，每段 1 天。相邻两段颜色交替，中间留一道缺口。</li>
     <li><b>上下重叠就是超速。</b>用量条的右端伸到了细线的上方，说明用得比时间走得快；两者之间留有空隙，就是还有余量。</li>
+    <li><b>超速时徽章变红。</b>同时横线右侧会显示按目前的平均速度多久用完。窗口刚开始的 5% 时间里不判定。</li>
     <li><b>左端的徽章是标签。</b>CTX 是上下文窗口，没有重置时间，所以只有一根条。</li>
+    <li><b>TMP 方块是提示缓存的热度。</b>刚回复完是鲜艳的暖橙，随时间变淡；最后 5 分钟变成亮黄；失效后变灰。缓存有效时下一条消息按一成的价格读上下文，失效后要按全价重写。</li>
+    <li><b>最下面的横线里是会话数据。</b>按官方标价估算的等额 API 花费、token 总消耗（不算缓存读取）、最近一次回复的输出速度。</li>
   </ul>
 
   <footer>
@@ -128,7 +137,7 @@
 
 <script>
 // 徽章字母的轮廓（TrueType 画笔指令），由 font/extract_letters.py 从 Maple Mono ExtraBold 提取
-const LETTERS = {"C":{"bounds":[50,-10,555.7,740],"path":[["moveTo",[[50,351]]],["qCurveTo",[[50,432],[83,574],[157,679],[273,740],[357,740]]],["qCurveTo",[[401,740],[466,723],[511,694],[539,657],[547,636]]],["qCurveTo",[[559,604],[550,549],[526,537]]],["qCurveTo",[[506,527],[453,541],[438,567]]],["qCurveTo",[[428,584],[387,608],[353,608]]],["qCurveTo",[[308,608],[249,563],[214,492],[200,404],[200,361]]],["qCurveTo",[[200,323],[212,240],[245,170],[306,125],[354,125]]],["qCurveTo",[[371,125],[398,130],[420,139],[436,150],[442,156]]],["qCurveTo",[[462,176],[510,174],[527,157]]],["qCurveTo",[[544,140],[554,83],[533,54]]],["qCurveTo",[[520,36],[481,12],[433,-4],[379,-10],[352,-10]]],["qCurveTo",[[261,-10],[144,52],[76,153],[50,283],[50,351]]],["closePath",[]]]},"T":{"bounds":[40,0,560,730],"path":[["moveTo",[[225,595]]],["lineTo",[[108,595]]],["qCurveTo",[[74,595],[40,629],[40,663]]],["qCurveTo",[[40,697],[73,730],[107,730]]],["lineTo",[[493,730]]],["qCurveTo",[[527,730],[560,697],[560,663]]],["qCurveTo",[[560,629],[526,595],[492,595]]],["lineTo",[[375,595]]],["lineTo",[[375,75]]],["qCurveTo",[[375,37],[338,0],[300,0]]],["qCurveTo",[[262,0],[225,37],[225,75]]],["closePath",[]]]},"X":{"bounds":[57.5,-10,542.0,740],"path":[["moveTo",[[208,40]]],["qCurveTo",[[195,15],[158,-10],[129,-10]]],["qCurveTo",[[109,-10],[76,2],[58,27],[57,64],[70,88]]],["lineTo",[[219,377]]],["lineTo",[[83,642]]],["qCurveTo",[[70,666],[71,703],[89,728],[122,740],[142,740]]],["qCurveTo",[[171,740],[207,715],[220,690]]],["lineTo",[[300,535]]],["lineTo",[[380,690]]],["qCurveTo",[[393,715],[429,740],[458,740]]],["qCurveTo",[[478,740],[511,728],[529,704],[529,667],[517,642]]],["lineTo",[[381,377]]],["lineTo",[[530,88]]],["qCurveTo",[[542,63],[542,26],[524,2],[491,-10],[471,-10]]],["qCurveTo",[[442,-10],[404,15],[392,40]]],["lineTo",[[300,219]]],["closePath",[]]]},"5":{"bounds":[64.1,-10,538,730],"path":[["moveTo",[[538,224]]],["qCurveTo",[[538,171],[502,84],[434,23],[337,-10],[276,-10]]],["qCurveTo",[[230,-10],[137,9],[99,28]]],["qCurveTo",[[75,40],[59,90],[73,116]]],["qCurveTo",[[85,139],[135,159],[166,145]]],["qCurveTo",[[189,134],[249,125],[281,125]]],["qCurveTo",[[331,125],[388,176],[388,227]]],["qCurveTo",[[388,254],[364,294],[321,320],[260,333],[223,333]]],["lineTo",[[200,333]]],["qCurveTo",[[149,333],[100,384],[100,435]]],["lineTo",[[100,630]]],["qCurveTo",[[100,681],[149,730],[200,730]]],["lineTo",[[458,730]]],["qCurveTo",[[490,730],[525,695],[525,663]]],["qCurveTo",[[525,631],[490,595],[458,595]]],["lineTo",[[300,595]]],["qCurveTo",[[274,595],[250,570],[250,545]]],["lineTo",[[250,510]]],["qCurveTo",[[250,485],[274,458],[300,458]]],["qCurveTo",[[342,458],[426,438],[495,386],[538,295],[538,224]]],["closePath",[]]]},"H":{"bounds":[66,-10,534,740],"path":[["moveTo",[[384,309]]],["lineTo",[[216,309]]],["lineTo",[[216,65]]],["qCurveTo",[[216,27],[179,-10],[141,-10]]],["qCurveTo",[[103,-10],[66,27],[66,65]]],["lineTo",[[66,665]]],["qCurveTo",[[66,703],[103,740],[141,740]]],["qCurveTo",[[179,740],[216,703],[216,665]]],["lineTo",[[216,449]]],["lineTo",[[384,449]]],["lineTo",[[384,665]]],["qCurveTo",[[384,703],[421,740],[459,740]]],["qCurveTo",[[497,740],[534,703],[534,665]]],["lineTo",[[534,65]]],["qCurveTo",[[534,27],[497,-10],[459,-10]]],["qCurveTo",[[421,-10],[384,27],[384,65]]],["closePath",[]]]},"7":{"bounds":[40,-10,550,730],"path":[["moveTo",[[364,545]]],["qCurveTo",[[368,553],[371,567],[371,572]]],["qCurveTo",[[371,586],[350,595],[328,595]]],["lineTo",[[105,595]]],["qCurveTo",[[72,595],[40,629],[40,662]]],["qCurveTo",[[40,695],[72,730],[105,730]]],["lineTo",[[446,730]]],["qCurveTo",[[499,730],[550,680],[550,631]]],["qCurveTo",[[550,614],[544,588],[539,576]]],["lineTo",[[302,40]]],["qCurveTo",[[291,15],[251,-10],[216,-10]]],["qCurveTo",[[182,-10],[148,14],[148,39]]],["qCurveTo",[[148,50],[154,75],[161,90]]],["closePath",[]]]},"D":{"bounds":[63,0,564,730],"path":[["moveTo",[[153,0]]],["qCurveTo",[[108,0],[63,45],[63,90]]],["lineTo",[[63,640]]],["qCurveTo",[[63,685],[108,730],[153,730]]],["lineTo",[[270,730]]],["qCurveTo",[[356,730],[470,674],[537,576],[564,442],[564,364]]],["qCurveTo",[[564,288],[538,155],[471,57],[357,0],[270,0]]],["closePath",[]],["moveTo",[[213,175]]],["qCurveTo",[[213,155],[233,135],[253,135]]],["lineTo",[[270,135]]],["qCurveTo",[[318,135],[378,177],[410,244],[421,328],[421,370]]],["qCurveTo",[[421,409],[411,490],[379,554],[320,595],[270,595]]],["lineTo",[[253,595]]],["qCurveTo",[[233,595],[213,575],[213,555]]],["closePath",[]]]}};
+const LETTERS = {"C":{"bounds":[50,-10,555.7272727272727,740],"path":[["moveTo",[[50,351]]],["qCurveTo",[[50,432],[83,574],[157,679],[273,740],[357,740]]],["qCurveTo",[[401,740],[466,723],[511,694],[539,657],[547,636]]],["qCurveTo",[[559,604],[550,549],[526,537]]],["qCurveTo",[[506,527],[453,541],[438,567]]],["qCurveTo",[[428,584],[387,608],[353,608]]],["qCurveTo",[[308,608],[249,563],[214,492],[200,404],[200,361]]],["qCurveTo",[[200,323],[212,240],[245,170],[306,125],[354,125]]],["qCurveTo",[[371,125],[398,130],[420,139],[436,150],[442,156]]],["qCurveTo",[[462,176],[510,174],[527,157]]],["qCurveTo",[[544,140],[554,83],[533,54]]],["qCurveTo",[[520,36],[481,12],[433,-4],[379,-10],[352,-10]]],["qCurveTo",[[261,-10],[144,52],[76,153],[50,283],[50,351]]],["closePath",[]]]},"T":{"bounds":[40,0,560,730],"path":[["moveTo",[[225,595]]],["lineTo",[[108,595]]],["qCurveTo",[[74,595],[40,629],[40,663]]],["qCurveTo",[[40,697],[73,730],[107,730]]],["lineTo",[[493,730]]],["qCurveTo",[[527,730],[560,697],[560,663]]],["qCurveTo",[[560,629],[526,595],[492,595]]],["lineTo",[[375,595]]],["lineTo",[[375,75]]],["qCurveTo",[[375,37],[338,0],[300,0]]],["qCurveTo",[[262,0],[225,37],[225,75]]],["closePath",[]]]},"X":{"bounds":[57.48148148148148,-10,542.0,740],"path":[["moveTo",[[208,40]]],["qCurveTo",[[195,15],[158,-10],[129,-10]]],["qCurveTo",[[109,-10],[76,2],[58,27],[57,64],[70,88]]],["lineTo",[[219,377]]],["lineTo",[[83,642]]],["qCurveTo",[[70,666],[71,703],[89,728],[122,740],[142,740]]],["qCurveTo",[[171,740],[207,715],[220,690]]],["lineTo",[[300,535]]],["lineTo",[[380,690]]],["qCurveTo",[[393,715],[429,740],[458,740]]],["qCurveTo",[[478,740],[511,728],[529,704],[529,667],[517,642]]],["lineTo",[[381,377]]],["lineTo",[[530,88]]],["qCurveTo",[[542,63],[542,26],[524,2],[491,-10],[471,-10]]],["qCurveTo",[[442,-10],[404,15],[392,40]]],["lineTo",[[300,219]]],["closePath",[]]]},"5":{"bounds":[64.0909090909091,-10,538,730],"path":[["moveTo",[[538,224]]],["qCurveTo",[[538,171],[502,84],[434,23],[337,-10],[276,-10]]],["qCurveTo",[[230,-10],[137,9],[99,28]]],["qCurveTo",[[75,40],[59,90],[73,116]]],["qCurveTo",[[85,139],[135,159],[166,145]]],["qCurveTo",[[189,134],[249,125],[281,125]]],["qCurveTo",[[331,125],[388,176],[388,227]]],["qCurveTo",[[388,254],[364,294],[321,320],[260,333],[223,333]]],["lineTo",[[200,333]]],["qCurveTo",[[149,333],[100,384],[100,435]]],["lineTo",[[100,630]]],["qCurveTo",[[100,681],[149,730],[200,730]]],["lineTo",[[458,730]]],["qCurveTo",[[490,730],[525,695],[525,663]]],["qCurveTo",[[525,631],[490,595],[458,595]]],["lineTo",[[300,595]]],["qCurveTo",[[274,595],[250,570],[250,545]]],["lineTo",[[250,510]]],["qCurveTo",[[250,485],[274,458],[300,458]]],["qCurveTo",[[342,458],[426,438],[495,386],[538,295],[538,224]]],["closePath",[]]]},"H":{"bounds":[66,-10,534,740],"path":[["moveTo",[[384,309]]],["lineTo",[[216,309]]],["lineTo",[[216,65]]],["qCurveTo",[[216,27],[179,-10],[141,-10]]],["qCurveTo",[[103,-10],[66,27],[66,65]]],["lineTo",[[66,665]]],["qCurveTo",[[66,703],[103,740],[141,740]]],["qCurveTo",[[179,740],[216,703],[216,665]]],["lineTo",[[216,449]]],["lineTo",[[384,449]]],["lineTo",[[384,665]]],["qCurveTo",[[384,703],[421,740],[459,740]]],["qCurveTo",[[497,740],[534,703],[534,665]]],["lineTo",[[534,65]]],["qCurveTo",[[534,27],[497,-10],[459,-10]]],["qCurveTo",[[421,-10],[384,27],[384,65]]],["closePath",[]]]},"7":{"bounds":[40,-10,550,730],"path":[["moveTo",[[364,545]]],["qCurveTo",[[368,553],[371,567],[371,572]]],["qCurveTo",[[371,586],[350,595],[328,595]]],["lineTo",[[105,595]]],["qCurveTo",[[72,595],[40,629],[40,662]]],["qCurveTo",[[40,695],[72,730],[105,730]]],["lineTo",[[446,730]]],["qCurveTo",[[499,730],[550,680],[550,631]]],["qCurveTo",[[550,614],[544,588],[539,576]]],["lineTo",[[302,40]]],["qCurveTo",[[291,15],[251,-10],[216,-10]]],["qCurveTo",[[182,-10],[148,14],[148,39]]],["qCurveTo",[[148,50],[154,75],[161,90]]],["closePath",[]]]},"D":{"bounds":[63,0,564,730],"path":[["moveTo",[[153,0]]],["qCurveTo",[[108,0],[63,45],[63,90]]],["lineTo",[[63,640]]],["qCurveTo",[[63,685],[108,730],[153,730]]],["lineTo",[[270,730]]],["qCurveTo",[[356,730],[470,674],[537,576],[564,442],[564,364]]],["qCurveTo",[[564,288],[538,155],[471,57],[357,0],[270,0]]],["closePath",[]],["moveTo",[[213,175]]],["qCurveTo",[[213,155],[233,135],[253,135]]],["lineTo",[[270,135]]],["qCurveTo",[[318,135],[378,177],[410,244],[421,328],[421,370]]],["qCurveTo",[[421,409],[411,490],[379,554],[320,595],[270,595]]],["lineTo",[[253,595]]],["qCurveTo",[[233,595],[213,575],[213,555]]],["closePath",[]]]},"M":{"bounds":[40,-10,560,740],"path":[["moveTo",[[560,60]]],["qCurveTo",[[560,25],[525,-10],[490,-10]]],["qCurveTo",[[455,-10],[420,25],[420,60]]],["lineTo",[[420,560]]],["lineTo",[[372,298]]],["qCurveTo",[[367,269],[330,240],[300,240]]],["qCurveTo",[[270,240],[233,269],[228,298]]],["lineTo",[[180,560]]],["lineTo",[[180,60]]],["qCurveTo",[[180,25],[145,-10],[110,-10]]],["qCurveTo",[[75,-10],[40,25],[40,60]]],["lineTo",[[40,608]]],["qCurveTo",[[40,674],[94,740],[154,740]]],["qCurveTo",[[201,740],[248,700],[256,658]]],["lineTo",[[300,420]]],["lineTo",[[344,658]]],["qCurveTo",[[352,700],[408,740],[452,740]]],["qCurveTo",[[507,740],[560,676],[560,614]]],["closePath",[]]]},"P":{"bounds":[66,-10,570,730],"path":[["moveTo",[[216,286]]],["lineTo",[[216,65]]],["qCurveTo",[[216,27],[178,-10],[140,-10]]],["qCurveTo",[[102,-10],[66,27],[66,65]]],["lineTo",[[66,630]]],["qCurveTo",[[66,681],[115,730],[166,730]]],["lineTo",[[315,730]]],["qCurveTo",[[366,730],[458,702],[529,646],[570,563],[570,509]]],["qCurveTo",[[570,454],[528,371],[458,315],[366,286],[315,286]]],["closePath",[]],["moveTo",[[216,416]]],["lineTo",[[315,416]]],["qCurveTo",[[337,416],[375,427],[404,450],[420,484],[420,508]]],["qCurveTo",[[420,555],[359,600],[315,600]]],["lineTo",[[266,600]]],["qCurveTo",[[241,600],[216,575],[216,550]]],["closePath",[]]]}};
 
 // ---------- 颜色与尺寸 ----------
 const STOPS = [[55,140,130],[45,200,150],[163,230,53],[250,204,21],[251,113,36],[255,45,105]];
@@ -138,7 +147,7 @@ const grad = (t) => {
   return 'rgb(' + STOPS[i].map((c, k) => Math.round(c + (STOPS[i + 1][k] - c) * (s - i))).join(',') + ')';
 };
 const VIOLET = 'rgb(192,132,252)', GOLD = 'rgb(251,191,36)', GRAY = 'rgb(148,163,184)', TRACK = 'rgb(36,46,62)';
-const INDIGO = 'rgb(110,120,255)', ORANGE = 'rgb(249,115,22)';
+const INDIGO = 'rgb(110,120,255)', ORANGE = 'rgb(249,115,22)', ALERT = 'rgb(255,70,90)', OFFWHITE = 'rgb(226,232,240)';
 const CW = 12, CH = 26, EW = CW / 8;   // 格宽、行高、小段宽
 // 每根条的格数和分段，和真实脚本一致：5H 分 5 段（每段 3 格 = 1 小时），7D 分 7 段（每段 2 格 = 1 天）
 const BARS = {
@@ -149,13 +158,13 @@ const BARS = {
 // 数值换算成小段：和真实脚本一致，1% 至少前进 1 小段，100% 正好填满
 const toE = (pct, W) => pct > 0 ? Math.max(1, Math.round(Math.min(100, pct) * W * 8 / 100)) : 0;
 
-const state = { ctx: 17, u5: 42, r5: 50, u7: 30, r7: 60, font: true, playing: false };
+const state = { ctx: 17, u5: 42, r5: 50, u7: 30, r7: 60, cache: 40, font: true, playing: false };
 const presets = [
-  ['节奏正常', { ctx: 17, u5: 42, r5: 50, u7: 30, r7: 60 }],
-  ['刚开始', { ctx: 3, u5: 1, r5: 97, u7: 14, r7: 37 }],
-  ['没用过', { ctx: 0, u5: 0, r5: 100, u7: 0, r7: 100 }],
-  ['超速', { ctx: 60, u5: 70, r5: 60, u7: 85, r7: 40 }],
-  ['快用完', { ctx: 96, u5: 97, r5: 12, u7: 99, r7: 3 }],
+  ['节奏正常', { ctx: 17, u5: 42, r5: 50, u7: 30, r7: 60, cache: 40 }],
+  ['刚开始', { ctx: 3, u5: 1, r5: 97, u7: 14, r7: 37, cache: 60 }],
+  ['没用过', { ctx: 0, u5: 0, r5: 100, u7: 0, r7: 100, cache: 60 }],
+  ['超速', { ctx: 60, u5: 70, r5: 60, u7: 85, r7: 40, cache: 4 }],
+  ['快用完', { ctx: 96, u5: 97, r5: 12, u7: 99, r7: 3, cache: 0 }],
 ];
 
 // ---------- 绘图 ----------
@@ -228,11 +237,56 @@ function badge(label, color) {
   return box(1, `<path d="${badgeCache[label]}" fill="${color}" fill-rule="evenodd"/>`, `0 0 ${ADV} ${CELL_H}`);
 }
 
+// 超速判定和预计用完时间，和真实脚本一致：已用比例超过已过时间比例才算，窗口前 5% 不判定
+function paceOf(used, rem, windowSec) {
+  const elapsed = 100 - rem;
+  if (elapsed < 5 || !(used > elapsed)) return null;
+  if (used >= 100) return { eta: 0 };
+  return { eta: (100 - used) * (windowSec * elapsed / 100) / used };
+}
+function fmtDuration(sec) {
+  const m = Math.max(1, Math.round(sec / 60));
+  if (m < 60) return `${m}m`;
+  if (m < 1440) return `${Math.floor(m / 60)}h${m % 60 ? `${m % 60}m` : ''}`;
+  const h = Math.round(m / 60);
+  return `${Math.floor(h / 24)}d${h % 24 ? `${h % 24}h` : ''}`;
+}
+// 提示缓存的热度方块：min = 还剩几分钟（缓存寿命按 1 小时算）。每 1% 一档颜色，最后 5 分钟是警示色，失效后变灰
+function cacheColor(min) {
+  if (min <= 0) return 'rgb(92,102,118)';
+  if (min <= 5) return 'rgb(250,204,21)';
+  const t = (Math.max(1, Math.min(100, Math.ceil(min / 60 * 100))) - 1) / 99;
+  return 'rgb(' + [140, 96, 80].map((c, k) => Math.round(c + ([255, 110, 30][k] - c) * t)).join(',') + ')';
+}
+const cacheSquare = () => (state.font ? badge('TMP', OFFWHITE) : '') + box(2, rect(0, 0, 2 * CW, CH, cacheColor(state.cache)));
+
+// 第三行的横线：左边是会话数据，超速时右边是预计多久用完。线是和用量条同一组颜色的渐变
+const fmtTok = (n) => n >= 1e6 ? `${(n / 1e6).toFixed(1)}M` : `${Math.round(n / 1e3)}K`;
+function ruleRow(alerts) {
+  const stops = STOPS.map((c, i) => `rgb(${c.join(',')}) ${i / (STOPS.length - 1) * 100}%`).join(',');
+  // 演示用的数据：随 5H 用量一起涨
+  const stats = [`$${(0.18 + state.u5 * 0.052).toFixed(2)}`, `${fmtTok(38000 + state.u5 * 9100)} tok`, `${56 + Math.round(state.u5 * 7) % 19} t/s`];
+  const label = (html) => `<i class="cap"></i><span class="lbl">${html}</span><i class="cap"></i>`;
+  const dot = `<span style="color:var(--dim)"> · </span>`;
+  let out = `<span class="edge"></span>` + label(stats.map((x) => `<span style="color:rgb(203,213,225)">${x}</span>`).join(dot)) + `<span class="gap"></span>`;
+  if (alerts.length) {
+    const a = alerts[0];
+    out += label(`<span style="color:${ALERT}">${a.name} ${a.eta <= 0 ? '已用完' : `约 ${fmtDuration(a.eta)} 后用完`}</span>`) + `<span class="edge"></span>`;
+  }
+  return `<div class="cell rule" style="grid-column:1 / span 3;grid-row:3;background-image:linear-gradient(to right,${stops})">${out}</div>`;
+}
+// 横线两端的小方块取它所在位置的渐变色
+function paintCaps() {
+  document.querySelectorAll('.rule').forEach((r) => r.querySelectorAll('.cap').forEach((c) => {
+    c.style.background = grad((c.offsetLeft - r.offsetLeft + c.offsetWidth / 2) / r.offsetWidth);
+  }));
+}
+
 // ---------- 状态栏 ----------
 const S = (color, s, bold) => `<span style="color:${color}${bold ? ';font-weight:700' : ''}">${s}</span>`;
 const SEP = `<span class="sep"> │ </span>`;
 const ico = (color, d) => `<svg style="width:1ch" viewBox="0 0 10 26" aria-hidden="true"><path d="${d}" fill="${color}"/></svg>`;
-const model = S('rgb(251,146,60)', '✳ ') + S('rgb(241,245,249)', 'Fable', true) + S('rgb(110,125,145)', '·') + S('rgb(56,189,248)', 'M', true);
+const model = S('rgb(251,146,60)', '✳ ') + S('rgb(241,245,249)', 'Fable 5.2', true) + S('rgb(110,125,145)', '·') + S('rgb(56,189,248)', 'M', true);
 const session = ico('rgb(244,114,182)', 'M1 9h5l3.5 4.5L6 18H1z') + S('rgb(244,114,182)', ' hud-dev');
 const project = ico('rgb(203,213,225)', 'M0.5 9h3.5l1 1.5h4.5v7.5h-9z') + S('rgb(203,213,225)', ' moker-hud');
 const git = S('rgb(56,189,248)', '⎇ main') + S('rgb(251,191,36)', '●') + S('rgb(74,222,128)', ' ↑2');
@@ -241,13 +295,16 @@ const cell = (html, col, row) => `<div class="cell" style="grid-column:${col};gr
 function screen() {
   const b = (label, color) => state.font ? badge(label, color) : '';        // 没装字体时不显示徽章
   const pad = state.font ? `<span style="width:1ch"></span>` : '';          // 时间线前面补一格，和徽章对齐
+  const p5 = paceOf(state.u5, state.r5, 5 * 3600), p7 = paceOf(state.u7, state.r7, 7 * 86400);
+  const alerts = [p5 && { name: '5H', ...p5 }, p7 && { name: '7D', ...p7 }].filter(Boolean).sort((x, y) => x.eta - y.eta);
   return `<div class="screen" role="img" aria-label="状态栏示意">`
-    + cell(model + SEP + session + SEP + b('CTX', GRAY) + usageBar(state.ctx, BARS.ctx), 1, 1)
-    + cell(SEP + b('5H', VIOLET) + usageBar(state.u5, BARS.h5), 2, 1)
-    + cell(SEP + b('7D', GOLD) + usageBar(state.u7, BARS.d7), 3, 1)
+    + cell(model + SEP + session + SEP + cacheSquare() + SEP + b('CTX', GRAY) + usageBar(state.ctx, BARS.ctx), 1, 1)
+    + cell(SEP + b('5H', p5 ? ALERT : VIOLET) + usageBar(state.u5, BARS.h5), 2, 1)
+    + cell(SEP + b('7D', p7 ? ALERT : GOLD) + usageBar(state.u7, BARS.d7), 3, 1)
     + cell(project + SEP + git, 1, 2)
     + cell(SEP + pad + timeLine(state.r5, BARS.h5), 2, 2)
     + cell(SEP + pad + timeLine(state.r7, BARS.d7), 3, 2)
+    + ruleRow(alerts)
     + `</div>`;
 }
 
@@ -280,14 +337,17 @@ function render() {
   $('play').textContent = state.playing ? '❚❚ 暂停' : '▶ 播放';
   $('play').classList.toggle('on', state.playing);
   $('play').setAttribute('aria-pressed', state.playing);
+  $('s-cache').value = state.cache;
+  $('v-cache').textContent = state.cache <= 0 ? '已失效' : Math.round(state.cache) + ' 分钟';
   $('screen').innerHTML = screen();
   fit();
+  paintCaps();
   // 标准字符画法的时间线端点是全高的，特写区要留出两行的高度
   document.querySelectorAll('.closeup').forEach((el) => { el.style.height = state.font ? '52px' : '84px'; });
   $('cu-ctx').innerHTML = closeup('CTX', GRAY, state.ctx, null, BARS.ctx);
-  $('cu-5').innerHTML = closeup('5H', VIOLET, state.u5, state.r5, BARS.h5);
-  $('cu-7').innerHTML = closeup('7D', GOLD, state.u7, state.r7, BARS.d7);
-  $('st-ctx').textContent = `条长 ${toE(state.ctx)} / ${E} 小段`;
+  $('cu-5').innerHTML = closeup('5H', paceOf(state.u5, state.r5, 5 * 3600) ? ALERT : VIOLET, state.u5, state.r5, BARS.h5);
+  $('cu-7').innerHTML = closeup('7D', paceOf(state.u7, state.r7, 7 * 86400) ? ALERT : GOLD, state.u7, state.r7, BARS.d7);
+  $('st-ctx').textContent = `条长 ${toE(state.ctx, BARS.ctx.w)} / ${BARS.ctx.w * 8} 小段`;
   for (const [id, u, r] of [['st-5', state.u5, state.r5], ['st-7', state.u7, state.r7]]) {
     const [msg, cls] = pace(Math.round(u), Math.round(r));
     $(id).textContent = msg; $(id).className = 'status ' + (cls || 'dim');
@@ -295,6 +355,7 @@ function render() {
 }
 
 for (const k of keys) $('s-' + k).addEventListener('input', (e) => { state[k] = +e.target.value; stop(); render(); });
+$('s-cache').addEventListener('input', (e) => { state.cache = +e.target.value; stop(); render(); });
 document.addEventListener('click', (e) => {
   const b = e.target.closest('button'); if (!b) return;
   if (b.id === 'play') { state.playing ? stop() : start(); render(); return; }
@@ -324,6 +385,8 @@ function tick(now) {
   state.r7 = Math.max(0, state.r7 - step * 5 / 168);   // 5 小时相对 7 天
   state.ctx += used * 1.6;
   if (state.ctx >= 92) state.ctx = 22;                 // 自动压缩
+  state.cache -= dt / 4.8 * 60;                        // 一个小时的缓存寿命在这里是 4.8 秒
+  if (burst > 0.9 && Math.random() < dt * 2.5) state.cache = 60;   // 用得勤的时候，每次回复都把缓存续满
   if (state.r5 <= 0) { state.r5 = 100; state.u5 = 0; } // 窗口重置
   render();
   if (state.playing) timer = requestAnimationFrame(tick);
@@ -338,10 +401,11 @@ function fit() {
 }
 window.addEventListener('resize', fit);
 
-// 网址参数：?ctx=17&u5=42&r5=50&u7=30&r7=60 指定初始数值；font=0 用标准字符画法；
+// 网址参数：?ctx=17&u5=42&r5=50&u7=30&r7=60 指定初始数值；cache=40 是提示缓存还剩几分钟；font=0 用标准字符画法；
 // shot=1 只保留状态栏和三根条（tools/make_demo_gif.py 用它来截取 README 里的动图）
 const query = new URLSearchParams(location.search);
 for (const k of keys) if (query.has(k)) state[k] = Math.max(0, Math.min(100, parseFloat(query.get(k)) || 0));
+if (query.has('cache')) state.cache = Math.max(-1, Math.min(60, parseFloat(query.get('cache')) || 0));
 if (query.get('font') === '0') state.font = false;
 if (query.has('shot')) document.body.classList.add('shot');
 render();

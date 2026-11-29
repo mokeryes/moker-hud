@@ -17,7 +17,7 @@ from PIL import Image
 ROOT = Path(__file__).resolve().parent.parent
 PAGE = (ROOT / "docs" / "index.html").as_uri()
 CHROME = "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome"
-WIDTH, HEIGHT, SCALE = 960, 330, 2
+WIDTH, HEIGHT, SCALE = 960, 372, 2
 FRAMES, FRAME_MS = 80, 110
 
 
@@ -31,7 +31,8 @@ def piecewise(t, points):
 def scene(t):
     """t：窗口已经过去的比例，0..1"""
     u5 = piecewise(t, [(0, 0), (0.25, 10), (0.55, 66), (0.8, 75), (1, 88)])
-    return dict(ctx=18 + (u5 * 3.2) % 70, u5=u5, r5=100 * (1 - t), u7=30 + u5 * 0.12, r7=60 - 3 * t)
+    cache = 62 * (1 - (t * 3) % 1) - 2  # 提示缓存：一个窗口里从回满到失效走三轮
+    return dict(ctx=18 + (u5 * 3.2) % 70, u5=u5, r5=100 * (1 - t), u7=30 + u5 * 0.12, r7=60 - 3 * t, cache=cache)
 
 
 def shoot(job):
@@ -52,7 +53,7 @@ def main():
     values = [scene(i / (FRAMES - 1)) for i in range(FRAMES)]
     durations = [FRAME_MS] * FRAMES
     durations[-1] = 1400                                   # 窗口结束前停一下
-    values.append(dict(values[-1], u5=0, r5=100))          # 窗口重置
+    values.append(dict(values[-1], u5=0, r5=100, cache=60))  # 窗口重置
     durations.append(1200)
     with tempfile.TemporaryDirectory() as tmp, ThreadPoolExecutor(6) as pool:
         files = list(pool.map(shoot, [(i, v, tmp) for i, v in enumerate(values)]))
