@@ -1,13 +1,16 @@
 #!/usr/bin/env python3
-"""生成 Moker HUD 字体：状态栏用的 12 个自定义字符。
+"""生成 Moker HUD 字体：状态栏用的 15 个自定义字符。
 
 用法：
-    uv run --with fonttools python3 font/build_font.py [--base 终端主字体.ttf]
+    uv run --with fonttools --with skia-pathops python3 font/build_font.py [--base 终端主字体.ttf]
 
 字符表（一个字符格横向 8 等分、纵向 8 等分）：
     U+E110        时间线线身：上 1/8 高，整格宽
     U+E111–E117   时间线端点：上 1/8 高，右起 n/8 宽（n = 1..7）
     U+E118–E11B   标签徽章 CTX / 5H / 7D / TMP：整格高的实心色块，字母竖排、镂空
+    U+E11C–E11E   Claude logo：切成左、中、右三片，连着写就是横跨 3 格的完整 logo
+
+Claude logo 的轮廓来自 font/claude-logo.svg（取自 Simple Icons，CC0）；logo 本身是 Anthropic 的商标。
 
 徽章里的字母轮廓来自 font/letters.json（取自 Maple Mono ExtraBold，OFL 1.1，见 extract_letters.py），
 所以生成的字体按 OFL 1.1 授权，见 font/OFL.txt。
@@ -17,7 +20,12 @@
 """
 import argparse
 import json
+import re
 from pathlib import Path
+
+import pathops
+from fontTools.pens.cu2quPen import Cu2QuPen
+from fontTools.svgLib.path import parse_path
 
 from fontTools.fontBuilder import FontBuilder
 from fontTools.pens.reverseContourPen import ReverseContourPen
@@ -31,6 +39,10 @@ DEFAULT = dict(upm=1000, ascent=1020, descent=-300, line_gap=0, advance=600, x_h
 
 TIME_BASE = 0xE110
 BADGES = {0xE118: "CTX", 0xE119: "5H", 0xE11A: "7D", 0xE11B: "TMP"}
+
+LOGO_BASE = 0xE11C
+LOGO_SIZE = 2.0  # logo 的边长，以字符格的宽度为单位：横跨 3 格，左右各留半格
+LOGO_PATH = re.search(r' d="([^"]+)"', Path(__file__).with_name("claude-logo.svg").read_text(encoding="utf8")).group(1)
 
 LETTERS = json.loads(Path(__file__).with_name("letters.json").read_text(encoding="utf8"))
 
@@ -87,6 +99,26 @@ def badge_glyph(text, adv, bottom, top):
     return pen.glyph(), x0
 
 
+def logo_glyphs(adv, bottom, top):
+    """logo 放在 3 格宽的区域正中，再按字符格切成 3 片。每片都严格在自己的格子之内（见 build 里关于出血的说明）。"""
+    size = adv * LOGO_SIZE
+    scale = size / 24  # SVG 的画布是 24x24，y 轴向下
+    full = pathops.Path()
+    parse_path(LOGO_PATH, TransformPen(full.getPen(), (scale, 0, 0, -scale, adv * 1.5 - size / 2, (top + bottom) / 2 + size / 2)))
+    out = []
+    for i in range(3):
+        cell = pathops.Path()
+        pen = cell.getPen()
+        for k, pt in enumerate([(i * adv, bottom), (i * adv, top), ((i + 1) * adv, top), ((i + 1) * adv, bottom)]):
+            (pen.moveTo if k == 0 else pen.lineTo)(pt)
+        pen.closePath()
+        piece = pathops.op(full, cell, pathops.PathOp.INTERSECTION, fix_winding=True)
+        tt = TTGlyphPen(None)
+        piece.draw(Cu2QuPen(TransformPen(RoundingPen(tt), (1, 0, 0, 1, -i * adv, 0)), max_err=1.0, reverse_direction=True))
+        out.append(tt.glyph())
+    return out
+
+
 def build(m, out):
     adv = m["advance"]
     # 字符格：行间距上下平分
@@ -123,20 +155,31 @@ def build(m, out):
         metrics[name] = (adv, lsb)
         cmap[cp] = name
 
+    # Claude logo
+    logo_names = []
+    for i, glyph in enumerate(logo_glyphs(adv, bottom, top)):
+        name = f"uni{LOGO_BASE + i:04X}"
+        glyphs[name] = glyph
+        cmap[LOGO_BASE + i] = name
+        logo_names.append(name)
+
     fb = FontBuilder(m["upm"], isTTF=True)
     fb.setupGlyphOrder(list(glyphs))
     fb.setupCharacterMap(cmap)
     fb.setupGlyf(glyphs)
+    for name in logo_names:
+        glyphs[name].recalcBounds(fb.font["glyf"])
+        metrics[name] = (adv, glyphs[name].xMin)
     fb.setupHorizontalMetrics(metrics)
     fb.setupHorizontalHeader(ascent=m["ascent"], descent=m["descent"], lineGap=m["line_gap"])
     # macOS 要求完整的名称记录（全名和 PostScript 名），缺了字体会注册失败、显示成方框问号
     fb.setupNameTable({
         "familyName": "Moker HUD",
         "styleName": "Regular",
-        "uniqueFontIdentifier": "MokerHUD-Regular;1.2",
+        "uniqueFontIdentifier": "MokerHUD-Regular;1.3",
         "fullName": "Moker HUD Regular",
         "psName": "MokerHUD-Regular",
-        "version": "Version 1.2",
+        "version": "Version 1.3",
         "copyright": "Copyright 2026 mokeryes. Badge letterforms derived from Maple Mono, " + LETTERS["source"]["copyright"],
         "licenseDescription": "This Font Software is licensed under the SIL Open Font License, Version 1.1.",
         "licenseInfoURL": "https://openfontlicense.org",

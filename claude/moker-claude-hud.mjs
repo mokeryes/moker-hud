@@ -1,12 +1,10 @@
 #!/usr/bin/env node
 // moker-claude-hud —— Claude Code 版极简双轨彩虹进度条 statusline
 import fs from 'node:fs';
-import path from 'node:path';
 import {
-  ALERT, BADGE_PAD, BARS, BOLD, C_AHEAD, C_BEHIND, C_DIM, C_DIRTY, C_GIT,
-  C_MODEL_TEXT, C_PROJ, C_SEP, C_SESSION, C_WT, R, badge, cacheSquare, cleanupState, fg, fmtDuration, fmtTokens,
-  fmtUSD, getGit, getRemainingTimePct, paceOf, parseModelAndVendor, readTranscriptStats, rule, timeBar, truncate,
-  usageBar, visualWidth,
+  BADGE_PAD, BARS, BOLD, C_DIM, C_MODEL_TEXT, C_SEP, R,
+  badge, burnSpeed, cacheSquare, chip, cleanupState, fg, fmtTokens, fmtUSD, getRemainingTimePct, lerpRGB,
+  parseModelAndVendor, readTranscriptStats, spread, tachColor, timeBar, usageBar, visualWidth,
 } from '../lib/core.mjs';
 
 let raw = '';
@@ -16,44 +14,22 @@ if (!raw.trim()) process.exit(0);
 let d;
 try { d = JSON.parse(raw); } catch { process.exit(0); }
 
-const SEP = ` ${C_SEP}│${R} `;
-const cols = parseInt(process.env.COLUMNS, 10); // 终端列数，Claude Code 每次刷新都会给
+// 能用的宽度：Claude Code 每次刷新都会通过 COLUMNS 给出终端列数，但状态栏左右各有 2 列留白，
+// 写满 COLUMNS 的话行尾会被截成省略号。留白的列数可以用 MOKER_HUD_MARGIN 调整（默认 4）
+const margin = /^\d+$/.test(process.env.MOKER_HUD_MARGIN ?? '') ? Number(process.env.MOKER_HUD_MARGIN) : 4;
+const cols = parseInt(process.env.COLUMNS, 10) - margin;
 
-// ---------- 先把要显示的数据都算出来 ----------
-
-// 额度条：第一行用量，第二行剩余时间
-const bars = [];  // { key, top, bottom }
-const paces = []; // 超速的窗口：{ name, etaSec }
-const rl = d.rate_limits;
-if (rl && typeof rl === 'object') {
-  const windows = [
-    ['h5', rl.five_hour, 5 * 3600],
-    ['d7', rl.seven_day, 7 * 86400],
-  ];
-  for (const [key, v, windowSec] of windows) {
-    if (!v || typeof v !== 'object') continue;
-    const usedPct = v.used_percentage;
-    if (typeof usedPct !== 'number' || !Number.isFinite(usedPct)) continue;
-    const remTimePct = getRemainingTimePct(v.resets_at, windowSec);
-    // 重置时间已过：窗口还没重新开始，传入的用量是上个窗口的旧值，按 0 处理；时间条画满
-    const expired = remTimePct == null && v.resets_at != null;
-    // 超速：徽章变红，并记下按目前速度多久用完
-    const pace = expired ? null : paceOf(usedPct, remTimePct, windowSec);
-    if (pace) paces.push({ name: key === 'h5' ? '5H' : '7D', ...pace });
-    bars.push({
-      key,
-      top: badge(key, !!pace) + usageBar(expired ? 0 : usedPct, BARS[key]),
-      bottom: BADGE_PAD + timeBar(remTimePct ?? 100, BARS[key]),
-    });
-  }
-}
-
+// 模型块：图标（装了字体时是真正的 Claude logo）+ 深色底上的名称和思考强度
 const mInfo = parseModelAndVendor(d);
-const effortPart = mInfo.effortShort ? `${C_DIM}·${R}${mInfo.effortStyle}${mInfo.effortShort}${R}` : '';
-const modelSeg = `${mInfo.logo} ${C_MODEL_TEXT}${BOLD}${mInfo.shortName}${R}${effortPart}`;
+const modelUnit = chip(mInfo.logoChar, mInfo.logoRGB, [
+  [`${C_MODEL_TEXT}${BOLD}`, mInfo.shortName],
+  [C_DIM, mInfo.effortShort ? '·' : ''],
+  [mInfo.effortStyle, mInfo.effortShort],
+], mInfo.logoGlyph);
 
-// 会话名（/rename 或 --name 设置）：有名字才显示
-const sessionName = typeof d.session_name === 'string' ? d.session_name.trim() : '';
+// 提示缓存的热度方块。它和模型是绑在一起的（换模型缓存就失效），用一根固定长度的短横线连成一个整体
+const cacheSeg = cacheSquare(d.prompt_cache);
+const LINK = `${C_SEP}━━${R}`;
 
 // 上下文
 const cw = d.context_window || {};
@@ -64,83 +40,80 @@ const usedTokens = cu.input_tokens != null
   ? (cu.input_tokens || 0) + (cu.cache_creation_input_tokens || 0) + (cu.cache_read_input_tokens || 0)
   : null;
 if (ctxUsedPct == null && usedTokens != null && size > 0) ctxUsedPct = (usedTokens / size) * 100;
-const ctxSeg = badge('ctx') + usageBar(Number.isFinite(ctxUsedPct) ? ctxUsedPct : 0, BARS.ctx);
-// 提示缓存的热度方块，放在上下文条前面
-const cacheSeg = cacheSquare(d.prompt_cache);
+const ctxUnit = badge('ctx') + usageBar(Number.isFinite(ctxUsedPct) ? ctxUsedPct : 0, BARS.ctx);
 
-const dir = d.workspace?.current_dir || d.cwd;
-const git = getGit(dir);
-// 项目名：仓库内取仓库（主仓库）目录名，否则取启动目录名
-const projectDir = d.workspace?.project_dir || dir;
-const project = git?.project || (projectDir ? path.basename(projectDir) : '');
-const worktree = git?.worktree || d.worktree?.name || '';
-
-// ---------- 排版 ----------
-// 第一行：模型 │ 会话 │ 缓存 │ 上下文 │ 5H 用量 │ 7D 用量
-// 第二行：项目 │ worktree │ 分支  │ 5H 时间 │ 7D 时间（左侧补空格，让时间条正好在用量条正下方）
-// o.max = 名称最多显示几个字；其余开关决定显示哪些部分
-function compose(o) {
-  const row1 = [modelSeg], row2 = [];
-  if (o.session && sessionName) row1.push(`${C_SESSION}\uf02b ${truncate(sessionName, o.max)}${R}`); // nf-fa-tag
-  if (o.cache && cacheSeg) row1.push(cacheSeg);
-  row1.push(ctxSeg);
-  if (project) row2.push(`${C_PROJ}\uf07b ${truncate(project, o.maxProject)}${R}`); // nf-fa-folder
-  if (o.worktree && worktree) row2.push(`${C_WT}⧉ ${truncate(worktree, o.max)}${R}`);
-  if (o.branch && git?.branch) {
-    let seg = `${C_GIT}⎇ ${truncate(git.branch, o.max)}${R}`;
-    if (git.dirty) seg += `${C_DIRTY}●${R}`;
-    const ab = `${git.ahead ? `${C_AHEAD}↑${git.ahead}${R}` : ''}${git.behind ? `${C_BEHIND}↓${git.behind}${R}` : ''}`;
-    if (ab) seg += ` ${ab}`;
-    row2.push(seg);
+// 额度条：上面是用量，下面是剩余时间。徽章是转速表：颜色表示现在烧得多快
+const bars = {}; // key -> { top, bottom }
+const rl = d.rate_limits;
+if (rl && typeof rl === 'object') {
+  for (const [key, v, windowSec] of [['h5', rl.five_hour, 5 * 3600], ['d7', rl.seven_day, 7 * 86400]]) {
+    if (!v || typeof v !== 'object') continue;
+    const usedPct = v.used_percentage;
+    if (typeof usedPct !== 'number' || !Number.isFinite(usedPct)) continue;
+    const remTimePct = getRemainingTimePct(v.resets_at, windowSec);
+    // 重置时间已过：窗口还没重新开始，传入的用量是上个窗口的旧值，按 0 处理；时间条画满
+    const expired = remTimePct == null && v.resets_at != null;
+    const speed = expired ? 0 : burnSpeed(key, usedPct, remTimePct, windowSec);
+    bars[key] = {
+      top: badge(key, tachColor(speed)) + usageBar(expired ? 0 : usedPct, BARS[key]),
+      bottom: BADGE_PAD + timeBar(remTimePct ?? 100, BARS[key]),
+    };
   }
-  let line1 = row1.join(SEP), line2 = row2.join(SEP);
-  const shown = bars.filter((b) => o.bars.includes(b.key));
-  if (shown.length) {
-    const w = Math.max(visualWidth(line1), visualWidth(line2));
-    line1 += ' '.repeat(w - visualWidth(line1)) + SEP + shown.map((b) => b.top).join(SEP);
-    line2 += ' '.repeat(w - visualWidth(line2)) + SEP + shown.map((b) => b.bottom).join(SEP);
-  }
-  return { line1, line2, width: Math.max(visualWidth(line1), visualWidth(line2)) };
 }
 
-// 终端放不下时依次让步，取第一个放得下的排法。额度条是核心，尽量留到最后，而且条宽不变（分段和精度始终正确）：
-// 先把名称截短，再隐藏会话名和 worktree，然后才依次收起 7D、缓存方块、5H，最后只剩模型名和上下文条。
-const FULL = { max: 24, maxProject: 40, session: true, worktree: true, branch: true, cache: true, bars: ['h5', 'd7'] };
-const STEPS = [
-  {},
-  { max: 16 },
-  { max: 10, maxProject: 16 },
-  { session: false },
-  { worktree: false },
-  { bars: ['h5'] },
-  { cache: false },
-  { bars: [] },
-  { branch: false, maxProject: 10 },
-];
-let layout, opts = FULL;
-for (const step of STEPS) {
-  opts = { ...opts, ...step };
-  layout = compose(opts);
-  if (!(cols > 0) || layout.width <= cols) break;
-}
-
-// 三项会话数据：等额 API 花费（按标价估算）· token 总消耗 · 最近一次回复的输出速度。没有数据的项不显示
-const stats = [];
+// 会话数据：花费、token 总消耗（含子代理）、输出速度。块的结构和模型块一样，图标用模型图标的颜色压暗一级；
+// 没有数据时显示 —，块的位置不变
 const cost = d.cost?.total_cost_usd;
-if (typeof cost === 'number' && Number.isFinite(cost) && cost > 0) stats.push(fmtUSD(cost));
 const ts = readTranscriptStats(d.transcript_path, d.session_id);
-if (ts) {
-  if (ts.total > 0) stats.push(`${fmtTokens(ts.total)} tok`);
-  if (ts.speed) stats.push(`${Math.round(ts.speed)} t/s`);
-}
+const statRGB = mInfo.logoRGB.map((v) => Math.round(v * 0.72));
+const C_STAT = fg(226, 232, 240);
+const stats = [
+  ['$', typeof cost === 'number' && Number.isFinite(cost) ? fmtUSD(cost).slice(1) : '—'],
+  ['Σ', ts ? fmtTokens(ts.total) : '—'],
+  ['»', ts?.speed ? `${Math.round(ts.speed)} t/s` : '—'],
+].map(([icon, text]) => chip(icon, statRGB, [[C_STAT, text]]));
 cleanupState();
 
-// 超速提醒：两个窗口都超速时只报最先用完的那个
-paces.sort((a, b) => a.etaSec - b.etaSec);
-const C_ALERT = fg(...ALERT);
-const alertText = !paces.length ? ''
-  : paces[0].etaSec <= 0 ? `${C_ALERT}${paces[0].name} 已用完${R}`
-    : `${C_ALERT}${paces[0].name} 约 ${fmtDuration(paces[0].etaSec)} 后用完${R}`;
+// 第三行：从模型图标垂下来的拐角线向右延伸成一条贯穿全宽的细线，会话数据的块嵌在线上，
+// 分别落在第一行各个单位的正下方；最后一段逐渐变暗，消失在右边缘。放不下时从后往前去掉数据块
+const RULE_RGB = [71, 85, 105], RULE_END = [22, 28, 40];
+function statsRow(at, width) {
+  let shown = stats;
+  const need = (list) => 3 + list.reduce((a, b) => a + visualWidth(b), 0) + 2 * (list.length - 1);
+  while (shown.length && width > 0 && need(shown) > width) shown = shown.slice(0, -1);
+  let row = `${R} ${C_SEP}└─${R}`, x = 3;
+  shown.forEach((st, i) => {
+    // 最后一个单位贴着右边缘，下面放不下数据块，所以只对齐到它之前的单位；对不齐时至少隔 2 格线
+    const col = i > 0 && i < at.length - 1 ? at[i] : 0;
+    const start = Math.max(col, x + (i === 0 ? 0 : 2));
+    row += `${C_SEP}${'─'.repeat(start - x)}${R}${st}`;
+    x = start + visualWidth(st);
+  });
+  const tail = Math.max(0, width - x);
+  for (let i = 0; i < tail; i++) row += `${fg(...lerpRGB(RULE_RGB, RULE_END, tail > 1 ? i / (tail - 1) : 1))}─`;
+  return row + R;
+}
 
-// 第三行：横线，左边嵌着花费 · token 总消耗 · 输出速度，超速时右边嵌着预计多久用完
-process.stdout.write(`${layout.line1}\n${layout.line2}\n${rule(cols > 0 ? cols : layout.width, stats, alertText)}\n`);
+// 第一行：模型━━缓存、上下文、5H、7D 四个单位，在终端宽度内均匀分布。
+// 第二行：左边是连着模型图标的竖线，右边是 5H / 7D 的时间线，各自在自己的用量条正下方。
+// 终端放不下时依次收起 7D、缓存方块、5H；条的宽度不变，所以分段和精度始终正确。
+function compose(o) {
+  const units = [o.cache && cacheSeg ? `${modelUnit}${LINK}${cacheSeg}` : modelUnit, ctxUnit];
+  const shown = o.bars.filter((k) => bars[k]);
+  for (const k of shown) units.push(bars[k].top);
+  const { line, at, width } = spread(units, cols > 0 ? cols : 0);
+  // 行首先放一个复位码：Claude Code 会去掉每行开头的空格，那样时间线就会整体左移；有了它开头的空格才留得住
+  let line2 = `${R} ${C_SEP}│${R}`, x = 2;
+  shown.forEach((k, i) => {
+    const start = at[2 + i];
+    line2 += ' '.repeat(start - x) + bars[k].bottom;
+    x = start + visualWidth(bars[k].bottom);
+  });
+  return { line, line2, width, at };
+}
+let layout;
+for (const o of [{ cache: true, bars: ['h5', 'd7'] }, { cache: true, bars: ['h5'] }, { cache: false, bars: ['h5'] }, { cache: false, bars: [] }]) {
+  layout = compose(o);
+  if (!(cols > 0) || layout.width <= cols) break;
+}
+process.stdout.write(`${layout.line}\n${layout.line2}\n${statsRow(layout.at, cols > 0 ? cols : layout.width)}\n`);
