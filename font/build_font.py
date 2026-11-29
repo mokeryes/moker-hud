@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""生成 Moker HUD 字体：状态栏用的 15 个自定义字符。
+"""生成 Moker HUD 字体：状态栏用的 53 个自定义字符。
 
 用法：
     uv run --with fonttools --with skia-pathops python3 font/build_font.py [--base 终端主字体.ttf]
@@ -9,10 +9,16 @@
     U+E111–E117   时间线端点：上 1/8 高，右起 n/8 宽（n = 1..7）
     U+E118–E11B   标签徽章 CTX / 5H / 7D / TMP：整格高的实心色块，字母竖排、镂空
     U+E11C–E11E   Claude logo：切成左、中、右三片，连着写就是横跨 3 格的完整 logo
+    U+E120–E145   “矮”字形：比字符格上下各矮 1/12，相邻两行的色块之间因此有一条缝，不会粘在一起
+        +0          整格宽的色块（用量条的条身和背景、缓存方块）
+        +1..+7      左起 n/8 宽的色块（用量条的末端）
+        +8..+11     标签徽章 CTX / 5H / 7D / TMP
+        +12..+32    图标块，每个 3 格宽、图标镂空：花费 token 速度 文件夹 分支 会话 worktree
+        +33..+37    5 格宽的图标块，分支和 worktree 两个图标并排
 
 Claude logo 的轮廓来自 font/claude-logo.svg（取自 Simple Icons，CC0）；logo 本身是 Anthropic 的商标。
 
-徽章里的字母轮廓来自 font/letters.json（取自 Maple Mono ExtraBold，OFL 1.1，见 extract_letters.py），
+徽章里的字母和图标块里的图标，轮廓都来自 font/letters.json（取自 Maple Mono ExtraBold，OFL 1.1，见 extract_letters.py），
 所以生成的字体按 OFL 1.1 授权，见 font/OFL.txt。
 
 字符要正好铺满终端的字符格，所以字体的度量（字宽、上伸、下伸）必须和终端主字体一致。
@@ -43,6 +49,10 @@ BADGES = {0xE118: "CTX", 0xE119: "5H", 0xE11A: "7D", 0xE11B: "TMP"}
 LOGO_BASE = 0xE11C
 LOGO_SIZE = 2.0  # logo 的边长，以字符格的宽度为单位：横跨 3 格，左右各留半格
 LOGO_PATH = re.search(r' d="([^"]+)"', Path(__file__).with_name("claude-logo.svg").read_text(encoding="utf8")).group(1)
+
+SHORT_BASE = 0xE120
+SHORT_INSET = 1 / 12  # “矮”字形上下各缩进字符格高度的多少
+ICON_ORDER = ["cost", "tokens", "speed", "dir", "branch", "session", "worktree"]
 
 LETTERS = json.loads(Path(__file__).with_name("letters.json").read_text(encoding="utf8"))
 
@@ -119,6 +129,37 @@ def logo_glyphs(adv, bottom, top):
     return out
 
 
+def _rect_path(x0, y0, x1, y1):
+    p = pathops.Path()
+    pen = p.getPen()
+    for k, pt in enumerate([(x0, y0), (x0, y1), (x1, y1), (x1, y0)]):
+        (pen.moveTo if k == 0 else pen.lineTo)(pt)
+    pen.closePath()
+    return p
+
+
+def icon_block(cells, icons, adv, bottom, top, cell_bottom, cell_top):
+    """cells 格宽的矮色块，镂空出图标（icons 是 [(图标名, 中心的 x)]），再按字符格切成 cells 片。"""
+    full = _rect_path(0, bottom, cells * adv, top)
+    for key, cx in icons:
+        icon = LETTERS["icons"][key]
+        x0, y0, x1, y1 = icon["bounds"]
+        # 图标最高占色块高度的 66%，最宽占 1.45 格
+        s = min(1.0, 0.66 * (top - bottom) / (y1 - y0), 1.45 * adv / (x1 - x0))
+        hole = pathops.Path()
+        pen = TransformPen(hole.getPen(), (s, 0, 0, s, cx - s * (x0 + x1) / 2, (top + bottom) / 2 - s * (y0 + y1) / 2))
+        for op, pts in icon["path"]:
+            getattr(pen, op)(*[tuple(pt) for pt in pts])
+        full = pathops.op(full, hole, pathops.PathOp.DIFFERENCE, fix_winding=True)
+    out = []
+    for i in range(cells):
+        piece = pathops.op(full, _rect_path(i * adv, cell_bottom, (i + 1) * adv, cell_top), pathops.PathOp.INTERSECTION, fix_winding=True)
+        tt = TTGlyphPen(None)
+        piece.draw(Cu2QuPen(TransformPen(RoundingPen(tt), (1, 0, 0, 1, -i * adv, 0)), max_err=1.0, reverse_direction=True))
+        out.append(tt.glyph())
+    return out
+
+
 def build(m, out):
     adv = m["advance"]
     # 字符格：行间距上下平分
@@ -163,6 +204,30 @@ def build(m, out):
         cmap[LOGO_BASE + i] = name
         logo_names.append(name)
 
+    # “矮”字形
+    inset = height * SHORT_INSET
+    s_bottom, s_top = round(bottom + inset), round(top - inset)
+    cp = SHORT_BASE
+    add(cp, 0, s_bottom, adv, s_top)
+    for n in range(1, 8):
+        add(cp + n, 0, s_bottom, adv * n / 8, s_top)
+    cp += 8
+    for label in BADGES.values():
+        name = f"uni{cp:04X}"
+        glyphs[name], lsb = badge_glyph(label, adv, s_bottom, s_top)
+        metrics[name] = (adv, lsb)
+        cmap[cp] = name
+        cp += 1
+    blocks = [icon_block(3, [(key, adv * 1.5)], adv, s_bottom, s_top, bottom, top) for key in ICON_ORDER]
+    blocks.append(icon_block(5, [("branch", adv * 1.45), ("worktree", adv * 3.55)], adv, s_bottom, s_top, bottom, top))
+    for block in blocks:
+        for glyph in block:
+            name = f"uni{cp:04X}"
+            glyphs[name] = glyph
+            cmap[cp] = name
+            logo_names.append(name)  # 和 logo 一样，度量在下面统一算
+            cp += 1
+
     fb = FontBuilder(m["upm"], isTTF=True)
     fb.setupGlyphOrder(list(glyphs))
     fb.setupCharacterMap(cmap)
@@ -176,10 +241,10 @@ def build(m, out):
     fb.setupNameTable({
         "familyName": "Moker HUD",
         "styleName": "Regular",
-        "uniqueFontIdentifier": "MokerHUD-Regular;1.3",
+        "uniqueFontIdentifier": "MokerHUD-Regular;1.4",
         "fullName": "Moker HUD Regular",
         "psName": "MokerHUD-Regular",
-        "version": "Version 1.3",
+        "version": "Version 1.4",
         "copyright": "Copyright 2026 mokeryes. Badge letterforms derived from Maple Mono, " + LETTERS["source"]["copyright"],
         "licenseDescription": "This Font Software is licensed under the SIL Open Font License, Version 1.1.",
         "licenseInfoURL": "https://openfontlicense.org",
