@@ -133,19 +133,29 @@ function parseModelAndVendor(d) {
   if (isClaude) logo = `${fg(251, 146, 60)}✳${R}`;
   else if (isOpenAI) logo = `${fg(52, 211, 153)}❂${R}`;
 
-  let clean = rawModel
+  // 名称 = 系列名 + 版本号（如 "Fable 5.2"、"3 Pro"），去掉厂商名和括号里的附注；两者的先后顺序跟原文一致
+  const tokens = rawModel
     .replace(/\([^)]*\)/g, '')
     .replace(/\[[^\]]*\]/g, '')
     .replace(/\b(google|anthropic|openai|gemini|claude|gpt)\b/gi, '')
-    .replace(/\b\d+(\.\d+)?\b/g, '')
     .replace(/[-_]+/g, ' ')
-    .trim();
-  if (!clean) {
-    const m = rawModel.match(/(Fable|Mythos|Opus|Sonnet|Haiku|Flash|Pro|Ultra|Nano)/i);
-    clean = m ? m[1] : rawModel.replace(/\([^)]*\)/g, '').trim();
+    .trim().split(/\s+/).filter(Boolean);
+  const wordIdx = tokens.findIndex((t) => /^[a-z]/i.test(t));
+  const isNum = (t) => /^\d{1,3}(\.\d+)*$/.test(t); // 位数多的是日期后缀，不算版本号
+  const numIdx = tokens.findIndex(isNum);
+  let version = '';
+  if (numIdx >= 0) {
+    version = tokens[numIdx];
+    // 模型 id 里的版本号是用连字符分开的（fable-5-2）：把紧跟着的一位数字接上
+    if (!version.includes('.') && isNum(tokens[numIdx + 1] || '') && !tokens[numIdx + 1].includes('.')) version += `.${tokens[numIdx + 1]}`;
   }
-  const token = clean.split(/\s+/)[0] || 'Model';
-  const shortName = token.charAt(0).toUpperCase() + token.slice(1).toLowerCase();
+  let word = wordIdx >= 0 ? tokens[wordIdx] : '';
+  if (!word) {
+    const m = rawModel.match(/(Fable|Mythos|Opus|Sonnet|Haiku|Flash|Pro|Ultra|Nano)/i);
+    word = m ? m[1] : (version ? '' : 'Model');
+  }
+  word = word && word.charAt(0).toUpperCase() + word.slice(1).toLowerCase();
+  const shortName = (numIdx >= 0 && wordIdx >= 0 && numIdx < wordIdx ? [version, word] : [word, version]).filter(Boolean).join(' ');
   return { logo, shortName, effortShort, effortStyle };
 }
 
@@ -270,12 +280,98 @@ if (git?.branch) {
   row2.push(seg);
 }
 
+// 会话的 token 总消耗和最近一次回复的输出速度：Claude Code 不直接提供，从会话记录文件里算。
+// 记录文件里每条回复都带用量（同一条回复按内容块拆成多行，用量相同，按回复 id 去重）。
+// 只读上次之后新增的部分，进度存在临时目录的状态文件里；状态文件丢了就从头读一遍。
+// 总消耗 = 输入 + 输出 + 缓存写入，不算缓存读取（量大但单价只有输入的一成，算进去会误导）。
+// 记录文件的格式官方没有承诺，读不懂时这两项不显示。
+function readTranscriptStats(file, sessionId) {
+  if (!file || !sessionId) return null;
+  let size;
+  try { size = fs.statSync(file).size; } catch { return null; }
+  const stateFile = path.join(os.tmpdir(), 'moker-hud', `${String(sessionId).replace(/[^\w.-]/g, '_')}.json`);
+  let st = null;
+  try { st = JSON.parse(fs.readFileSync(stateFile, 'utf8')); } catch {}
+  if (!st || st.file !== file || !(st.offset <= size)) {
+    st = { file, offset: 0, done: 0, cur: null, startTs: null, prevTs: null, speed: null };
+  }
+  if (st.offset === size) return st;
+
+  const TAIL = 64 * 1024 * 1024; // 一次最多读这么多，防止异常的大文件拖慢状态栏
+  const len = Math.min(size - st.offset, TAIL);
+  const buf = Buffer.alloc(len);
+  let fd;
+  try { fd = fs.openSync(file, 'r'); fs.readSync(fd, buf, 0, len, st.offset); } catch { return st; } finally { if (fd != null) fs.closeSync(fd); }
+  const end = buf.lastIndexOf(0x0a); // 只处理完整的行
+  if (end < 0) return st;
+  const count = (u) => (u.input_tokens || 0) + (u.output_tokens || 0) + (u.cache_creation_input_tokens || 0);
+
+  for (const line of buf.subarray(0, end).toString('utf8').split('\n')) {
+    if (!line) continue;
+    const ts = Date.parse(line.match(/"timestamp":"([^"]+)"/)?.[1] ?? '');
+    let msg = null;
+    if (line.includes('"type":"assistant"') && line.includes('"usage"')) {
+      try {
+        const o = JSON.parse(line);
+        if (o.type === 'assistant' && !o.isSidechain && o.message?.usage && o.message.id) msg = o.message;
+      } catch {}
+    }
+    if (!msg) { if (Number.isFinite(ts)) st.prevTs = ts; continue; }
+    if (!st.cur || st.cur.id !== msg.id) { // 新的一条回复：上一条计入总数
+      if (st.cur) st.done += st.cur.tokens;
+      st.cur = { id: msg.id, tokens: 0 };
+      st.startTs = st.prevTs; // 这条回复之前最后一行的时间 ≈ 请求发出的时间
+    }
+    st.cur.tokens = count(msg.usage);
+    const out = msg.usage.output_tokens || 0, sec = (ts - st.startTs) / 1000;
+    // 太短的回复算出来的速度没有意义，保留上一次的值
+    if (out >= 50 && sec >= 1) st.speed = out / sec;
+  }
+  st.offset += end + 1;
+  try {
+    fs.mkdirSync(path.dirname(stateFile), { recursive: true });
+    fs.writeFileSync(`${stateFile}.tmp`, JSON.stringify(st));
+    fs.renameSync(`${stateFile}.tmp`, stateFile);
+  } catch {}
+  return st;
+}
+
+const fmtTokens = (n) => (n >= 1e6 ? `${(n / 1e6).toFixed(n >= 1e7 ? 0 : 1)}M` : n >= 1e3 ? `${(n / 1e3).toFixed(n >= 1e4 ? 0 : 1)}K` : `${n}`);
+const fmtUSD = (x) => `$${x >= 100 ? x.toFixed(0) : x.toFixed(2)}`;
+
+// 三项会话数据：等额 API 花费（按标价估算）· token 总消耗 · 最近一次回复的输出速度。没有数据的项不显示
+const stats = [];
+const cost = d.cost?.total_cost_usd;
+if (typeof cost === 'number' && Number.isFinite(cost) && cost > 0) stats.push(fmtUSD(cost));
+const ts = readTranscriptStats(d.transcript_path, d.session_id);
+if (ts) {
+  const total = ts.done + (ts.cur?.tokens || 0);
+  if (total > 0) stats.push(`${fmtTokens(total)} tok`);
+  if (ts.speed) stats.push(`${Math.round(ts.speed)} t/s`);
+}
+
+// 下横线：占满终端宽度（Claude Code 通过 COLUMNS 给出），沿用用量条的彩虹渐变；三项数据嵌在线里靠左的位置
+function rule(width, labels) {
+  const label = labels.length ? ` ${labels.map((x) => `${C_PROJ}${x}${R}`).join(` ${C_DIM}·${R} `)} ` : '';
+  const labelW = visualWidth(label), lead = 2;
+  const cell = (i, ch) => `${fg(...sampleGradient(USAGE_STOPS, i / Math.max(1, width - 1)))}${ch}${R}`;
+  if (!label || width < lead + labelW + 4) return Array.from({ length: width }, (_, i) => cell(i, '━')).join('');
+  let out = '';
+  for (let i = 0; i < width; i++) {
+    if (i === lead) { out += cell(i, '▪') + label; i += labelW + 1; out += cell(i, '▪'); } else out += cell(i, '━');
+  }
+  return out;
+}
+
 // 第一行：模型 │ 会话 │ 上下文 │ 5H 用量 │ 7D 用量
 // 第二行：项目 │ worktree │ 分支  │ 5H 时间 │ 7D 时间（左侧补空格，让时间条正好在用量条正下方）
+// 第三行：横线，里面嵌着花费 · token 总消耗 · 输出速度
 let line1 = row1.join(SEP), line2 = row2.join(SEP);
 if (bars1.length) {
   const w = Math.max(visualWidth(line1), visualWidth(line2));
   line1 += ' '.repeat(w - visualWidth(line1)) + SEP + bars1.join(SEP);
   line2 += ' '.repeat(w - visualWidth(line2)) + SEP + bars2.join(SEP);
 }
-process.stdout.write(`${line1}\n${line2 ? `${line2}\n` : ''}`);
+const cols = parseInt(process.env.COLUMNS, 10);
+const ruleW = cols > 0 ? cols : Math.max(visualWidth(line1), visualWidth(line2));
+process.stdout.write(`${line1}\n${line2}\n${rule(ruleW, stats)}\n`);
