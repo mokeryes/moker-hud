@@ -1,0 +1,65 @@
+// 整行输出快照：用固定的输入和环境跑完整的状态栏脚本，输出变了就会失败。
+// 有意改了外观时，用 UPDATE_SNAPSHOTS=1 node --test tests/ 重新生成快照，并检查 git diff。
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { execFileSync } from 'node:child_process';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+const script = path.join(root, 'claude', 'moker-claude-hud.mjs');
+const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'moker-hud-snap-'));
+const project = path.join(tmp, 'demo-project'); // 不在 git 仓库里：项目名取目录名，没有分支信息
+fs.mkdirSync(project);
+const NOW = Date.UTC(2026, 0, 1), nowSec = NOW / 1000;
+
+function run(input, { font = true, columns = 100 } = {}) {
+  return execFileSync(process.execPath, [script], {
+    input: JSON.stringify(input), encoding: 'utf8',
+    env: { PATH: process.env.PATH, HOME: tmp, TMPDIR: tmp, MOKER_HUD_FONT: font ? '1' : '0', MOKER_HUD_NOW: String(NOW), COLUMNS: String(columns) },
+  });
+}
+const base = (over = {}) => ({
+  session_name: 'hud-dev', model: { display_name: 'Fable 5.2' }, effort: { level: 'medium' },
+  workspace: { current_dir: project }, context_window: { used_percentage: 37 }, cost: { total_cost_usd: 1.234 },
+  rate_limits: {
+    five_hour: { used_percentage: 42, resets_at: nowSec + 9000 },
+    seven_day: { used_percentage: 30, resets_at: nowSec + 362880 },
+  },
+  ...over,
+});
+const cases = {
+  normal: [base()],
+  'no-font': [base(), { font: false }],
+  fresh: [base({ context_window: { used_percentage: 0 }, cost: {}, rate_limits: { five_hour: { used_percentage: 0, resets_at: nowSec + 18000 }, seven_day: { used_percentage: 0, resets_at: nowSec + 604800 } } })],
+  full: [base({ context_window: { used_percentage: 100 }, rate_limits: { five_hour: { used_percentage: 100, resets_at: nowSec + 600 }, seven_day: { used_percentage: 99, resets_at: nowSec + 3600 } } })],
+  expired: [base({ rate_limits: { five_hour: { used_percentage: 80, resets_at: nowSec - 60 }, seven_day: { used_percentage: 30, resets_at: nowSec + 362880 } } })],
+  'no-limits': [base({ rate_limits: undefined, session_name: undefined })],
+};
+const visible = (s) => s.replaceAll('\x1b', '␛'); // 快照里把转义符换成看得见的字符
+
+for (const [name, [input, opts]] of Object.entries(cases)) {
+  test(`快照：${name}`, () => {
+    const out = visible(run(input, opts));
+    const file = path.join(root, 'tests', 'snapshots', `${name}.txt`);
+    if (process.env.UPDATE_SNAPSHOTS || !fs.existsSync(file)) fs.writeFileSync(file, out);
+    assert.equal(out, fs.readFileSync(file, 'utf8'));
+  });
+}
+
+const width = (line) => [...line.replace(/\x1b\[[0-9;]*m/g, '')].length;
+test('上下两行等宽（条对齐），横线等于终端列数', () => {
+  for (const font of [true, false]) {
+    const [l1, l2, l3] = run(base(), { font, columns: 120 }).split('\n');
+    assert.equal(width(l1), width(l2));
+    assert.equal(width(l3), 120);
+  }
+});
+
+test('输入为空或不是 JSON 时什么都不输出', () => {
+  for (const input of ['', '   ', 'not json']) {
+    assert.equal(execFileSync(process.execPath, [script], { input, encoding: 'utf8' }), '');
+  }
+});

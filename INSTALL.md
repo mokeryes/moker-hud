@@ -59,7 +59,7 @@ sh tools/install.sh
 - 把 `font/MokerHud.ttf` 复制到字体目录（macOS 是 `~/Library/Fonts`，其他系统是 `~/.local/share/fonts`）。
 - 把两份状态栏脚本链接到 `~/.claude/moker-claude-hud.mjs` 和 `~/.gemini/antigravity-cli/moker-agy-hud.mjs`。目标目录不存在就跳过；已有的同名普通文件会改名为 `.bak`，不会被删除。
 
-因为是链接，克隆下来的目录之后不能删除或移动。
+因为是链接，而且 Claude Code 版的脚本还要引用仓库里的 `lib/core.mjs`，克隆下来的目录之后不能删除或移动。
 
 ### 2. 让终端使用自带字体
 
@@ -144,6 +144,7 @@ sh tools/install.sh
 |---|---|
 | `claude/moker-claude-hud.mjs` | Claude Code 的状态栏脚本 |
 | `agy/moker-agy-hud.mjs` | agy 的状态栏脚本 |
+| `lib/core.mjs` | 共用模块：进度条、模型名、git、会话记录统计（Claude Code 版引用） |
 | `font/MokerHud.ttf` | 字体成品（时间线和标签徽章用的 11 个自定义字符，U+E110–U+E11A） |
 | `font/build_font.py` | 字体生成脚本 |
 | `font/letters.json` | 徽章字母的轮廓（取自 Maple Mono ExtraBold） |
@@ -152,6 +153,7 @@ sh tools/install.sh
 | `tools/install.sh` | 安装字体并链接两份脚本 |
 | `tools/demo.mjs` | 在终端里检查进度条的实际显示 |
 | `tools/make_demo_gif.py` | 生成 README 里的动图 |
+| `tests/` | 自动测试：`node --test tests/`；有意改了外观后用 `UPDATE_SNAPSHOTS=1 node --test tests/` 更新快照 |
 | `docs/index.html` | 在线演示页面 |
 | `docs/demo.gif` | README 里的动图 |
 

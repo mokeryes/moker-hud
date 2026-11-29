@@ -1,0 +1,128 @@
+// 共用模块的逻辑测试：node --test tests/
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+
+// 这些环境变量在模块加载时读取，所以要先设好再引入
+const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'moker-hud-test-'));
+process.env.TMPDIR = tmp;
+process.env.MOKER_HUD_FONT = '1';
+process.env.MOKER_HUD_NOW = String(Date.UTC(2026, 0, 1));
+const core = await import('../lib/core.mjs');
+const { BARS, toEighths, usageBar, timeBar, visualWidth, parseModelAndVendor, getRemainingTimePct,
+  readTranscriptStats, fmtTokens, fmtUSD, rule } = core;
+const plain = (s) => s.replace(/\x1b\[[0-9;]*m/g, '');
+const count = (s, ch) => [...s].filter((c) => c === ch).length;
+
+test('数值换算：0 是空，1% 至少一小段，100% 正好填满，单调不减', () => {
+  for (const { w } of Object.values(BARS)) {
+    assert.equal(toEighths(0, w), 0);
+    assert.ok(toEighths(1, w) >= 1);
+    assert.equal(toEighths(100, w), w * 8);
+    assert.equal(toEighths(250, w), w * 8);
+    for (let p = 1; p <= 100; p++) assert.ok(toEighths(p, w) >= toEighths(p - 1, w));
+  }
+});
+
+test('每变化 1%，条的长度都会变', () => {
+  for (const { w } of Object.values(BARS)) {
+    for (let p = 1; p <= 100; p++) assert.ok(toEighths(p, w) > toEighths(p - 1, w), `w=${w} p=${p}`);
+  }
+});
+
+test('用量条和时间条的宽度始终等于格数', () => {
+  for (const bar of [BARS.h5, BARS.d7]) {
+    for (let p = 0; p <= 100; p++) {
+      assert.equal(visualWidth(usageBar(p, bar)), bar.w);
+      assert.equal(visualWidth(timeBar(p, bar)), bar.w);
+    }
+  }
+  for (let p = 0; p <= 100; p++) assert.equal(visualWidth(usageBar(p, BARS.ctx)), BARS.ctx.w);
+});
+
+test('时间条满的时候：5H 有 4 道缺口，7D 有 6 道缺口', () => {
+  const GAP = String.fromCodePoint(0xe117); // 右起 7/8 格 = 左边留 1/8 格的缺口
+  assert.equal(count(plain(timeBar(100, BARS.h5)), GAP), 4);
+  assert.equal(count(plain(timeBar(100, BARS.d7)), GAP), 6);
+});
+
+test('时间条：剩余为 0 时全空；最右一段是主题色', () => {
+  assert.equal(plain(timeBar(0, BARS.h5)).trim(), '');
+  const [r, g, b] = BARS.h5.colors[0];
+  assert.ok(timeBar(100, BARS.h5).endsWith(`\x1b[38;2;${r};${g};${b}m${String.fromCodePoint(0xe110)}\x1b[0m`));
+});
+
+test('模型名带版本号', () => {
+  const name = (model) => parseModelAndVendor({ model }).shortName;
+  assert.equal(name({ display_name: 'Fable 5.2', id: 'claude-fable-5-2' }), 'Fable 5.2');
+  assert.equal(name({ id: 'claude-fable-5-2' }), 'Fable 5.2');
+  assert.equal(name({ id: 'claude-opus-4-5-20251101' }), 'Opus 4.5');
+  assert.equal(name({ display_name: 'Opus 5.5 (1M context)' }), 'Opus 5.5');
+  assert.equal(name({ display_name: 'Sonnet' }), 'Sonnet');
+  assert.equal(name('claude-haiku-5-5'), 'Haiku 5.5');
+  assert.equal(name({ display_name: 'Gemini 3 Pro (High)' }), '3 Pro');
+});
+
+test('思考强度', () => {
+  assert.equal(parseModelAndVendor({ model: 'x', effort: { level: 'xhigh' } }).effortShort, 'XH');
+  assert.equal(parseModelAndVendor({ model: 'x', effort: 'medium' }).effortShort, 'M');
+  assert.equal(parseModelAndVendor({ model: 'x' }).effortShort, '');
+});
+
+test('显示宽度：中日韩文字算 2 列，颜色码不占宽度', () => {
+  assert.equal(visualWidth('abc'), 3);
+  assert.equal(visualWidth('中文'), 4);
+  assert.equal(visualWidth('\x1b[1mab\x1b[0m'), 2);
+});
+
+test('剩余时间比例', () => {
+  const nowSec = Number(process.env.MOKER_HUD_NOW) / 1000;
+  assert.equal(getRemainingTimePct(nowSec + 9000, 18000), 50);
+  assert.equal(getRemainingTimePct((nowSec + 9000) * 1000, 18000), 50); // 毫秒
+  assert.equal(getRemainingTimePct(new Date((nowSec + 9000) * 1000).toISOString(), 18000), 50);
+  assert.equal(getRemainingTimePct(nowSec + 99999, 18000), 100);
+  assert.equal(getRemainingTimePct(nowSec - 1, 18000), null); // 已过期
+  assert.equal(getRemainingTimePct(undefined, 18000), null);
+});
+
+test('数字格式', () => {
+  assert.equal(fmtTokens(999), '999');
+  assert.equal(fmtTokens(1500), '1.5K');
+  assert.equal(fmtTokens(266000), '266K');
+  assert.equal(fmtTokens(1234567), '1.2M');
+  assert.equal(fmtUSD(1.234), '$1.23');
+  assert.equal(fmtUSD(123.4), '$123');
+});
+
+test('横线的宽度始终等于给定的列数', () => {
+  for (let w = 1; w <= 140; w++) {
+    assert.equal(visualWidth(rule(w, [])), w);
+    assert.equal(visualWidth(rule(w, ['$1.23', '266K tok', '62 t/s'])), w);
+  }
+});
+
+test('会话记录统计：按回复 id 去重，只读增量，不算缓存读取和子代理', () => {
+  const file = path.join(tmp, 'transcript.jsonl');
+  const rec = (id, ts, usage, extra = {}) => `${JSON.stringify({ type: 'assistant', timestamp: ts, message: { id, usage }, ...extra })}\n`;
+  const user = (ts) => `${JSON.stringify({ type: 'user', timestamp: ts })}\n`;
+  const u = (out) => ({ input_tokens: 10, output_tokens: out, cache_creation_input_tokens: 100, cache_read_input_tokens: 99999 });
+  fs.writeFileSync(file, user('2026-01-01T00:00:00Z')
+    + rec('m1', '2026-01-01T00:00:02Z', u(200))
+    + rec('m1', '2026-01-01T00:00:04Z', u(200))          // 同一条回复的第二个内容块
+    + rec('s1', '2026-01-01T00:00:05Z', u(5000), { isSidechain: true }));
+  let st = readTranscriptStats(file, 'sess');
+  assert.equal(st.done + st.cur.tokens, 310);
+  assert.equal(st.speed, 200 / 4);
+
+  fs.appendFileSync(file, user('2026-01-01T00:01:00Z') + rec('m2', '2026-01-01T00:01:10Z', u(1000)));
+  fs.appendFileSync(file, '{"type":"assistant","timestamp":"2026-01-01T00:02:00Z","message":{"id":"m3"'); // 还没写完的一行
+  st = readTranscriptStats(file, 'sess');
+  assert.equal(st.done + st.cur.tokens, 310 + 1110);
+  assert.equal(st.speed, 100);
+
+  const again = readTranscriptStats(file, 'sess'); // 没有新的完整行：结果不变
+  assert.equal(again.done + again.cur.tokens, 310 + 1110);
+  assert.equal(readTranscriptStats(path.join(tmp, 'missing.jsonl'), 'sess'), null);
+});
