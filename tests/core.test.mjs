@@ -13,7 +13,7 @@ process.env.MOKER_HUD_FONT = '1';
 process.env.MOKER_HUD_NOW = String(Date.UTC(2026, 0, 1));
 const core = await import('../lib/core.mjs');
 const { BARS, toEighths, usageBar, timeBar, visualWidth, parseModelAndVendor, getRemainingTimePct,
-  readTranscriptStats, fmtTokens, fmtUSD, rule, cacheState, cacheSquare, badge, burnSpeed, tachColor, spread, chip } = core;
+  readTranscriptStats, fmtTokens, fmtUSD, cacheState, cacheSquare, badge, burnSpeed, tachColor, spread, chip } = core;
 const plain = (s) => s.replace(/\x1b\[[0-9;]*m/g, '');
 const count = (s, ch) => [...s].filter((c) => c === ch).length;
 
@@ -95,13 +95,6 @@ test('数字格式', () => {
   assert.equal(fmtTokens(1234567), '1.2M');
   assert.equal(fmtUSD(1.234), '$1.23');
   assert.equal(fmtUSD(123.4), '$123');
-});
-
-test('横线的宽度始终等于给定的列数', () => {
-  for (let w = 1; w <= 140; w++) {
-    assert.equal(visualWidth(rule(w, [])), w);
-    assert.equal(visualWidth(rule(w, ['$1.23', '266K tok', '62 t/s'])), w);
-  }
 });
 
 test('会话记录统计：按回复 id 去重，只读增量，不算缓存读取；子代理的用量计入总数', () => {
@@ -199,23 +192,6 @@ test('缓存方块：热 → 逐渐变淡 → 最后几分钟警示 → 失效�
   assert.equal(cacheState({ ttl: '1h' }), null);
   assert.equal(cacheSquare(undefined), '');
   assert.equal(visualWidth(cacheSquare({ ttl: '1h', expires_at: nowSec + 600 })), 3); // 徽章 1 格 + 方块 2 格
-});
-
-test('横线：提醒文字靠右，放不下时先让位给会话数据', () => {
-  const stats = ['$1.23', '266K tok', '62 t/s'], warn = '提醒文字 12 列宽';
-  const wide = plain(rule(100, stats, warn));
-  assert.equal(visualWidth(wide), 100);
-  assert.ok(wide.includes('$1.23') && wide.endsWith(`▪ ${warn} ▪━━`));
-  const narrow = plain(rule(45, stats, warn));
-  assert.ok(narrow.includes('62 t/s') && !narrow.includes('提醒'));
-  for (let w = 1; w <= 140; w++) assert.equal(visualWidth(rule(w, stats, warn)), w);
-  assert.ok(plain(rule(60, [], warn)).includes(warn));
-  // 再窄：会话数据从后往前去掉
-  const w30 = plain(rule(30, stats, warn));
-  assert.ok(w30.includes('266K tok') && !w30.includes('t/s'));
-  const w16 = plain(rule(16, stats, warn));
-  assert.ok(w16.includes('$1.23') && !w16.includes('tok'));
-  assert.equal(plain(rule(8, stats, warn)), '━'.repeat(8));
 });
 
 test('转速表：倍速 = 最近的消耗速度 ÷ 刚好撑到重置的速度', () => {

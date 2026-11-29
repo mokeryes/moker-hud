@@ -4,7 +4,7 @@
 用法：
     uv run --with pillow python3 tools/make_demo_gif.py
 
-演示的是一个 5 小时窗口：先慢后快，中途超速，再回到节奏内，最后窗口重置。
+演示的是一个 5 小时窗口：先慢后快，中途用得很猛（5H 的徽章随之变红），再慢下来，最后窗口重置。
 """
 import subprocess
 import sys
@@ -17,7 +17,7 @@ from PIL import Image
 ROOT = Path(__file__).resolve().parent.parent
 PAGE = (ROOT / "docs" / "index.html").as_uri()
 CHROME = "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome"
-WIDTH, HEIGHT, SCALE = 960, 372, 2
+WIDTH, HEIGHT, SCALE = 960, 432, 1.5
 FRAMES, FRAME_MS = 80, 110
 
 
@@ -28,11 +28,22 @@ def piecewise(t, points):
     return points[-1][1]
 
 
+USAGE = [(0, 0), (0.25, 10), (0.55, 66), (0.8, 75), (1, 88)]  # (时间比例, 5H 已用百分比)
+
+
+def recent_speed(t):
+    """这一刻的消耗速度：每过 1% 的时间用掉百分之几。转速表徽章的颜色由它决定。"""
+    for (t0, v0), (t1, v1) in zip(USAGE, USAGE[1:]):
+        if t <= t1:
+            return (v1 - v0) / ((t1 - t0) * 100)
+    return 0
+
+
 def scene(t):
     """t：窗口已经过去的比例，0..1"""
-    u5 = piecewise(t, [(0, 0), (0.25, 10), (0.55, 66), (0.8, 75), (1, 88)])
+    u5 = piecewise(t, USAGE)
     cache = 62 * (1 - (t * 3) % 1) - 2  # 提示缓存：一个窗口里从回满到失效走三轮
-    return dict(ctx=18 + (u5 * 3.2) % 70, u5=u5, r5=100 * (1 - t), u7=30 + u5 * 0.12, r7=60 - 3 * t, cache=cache)
+    return dict(ctx=18 + (u5 * 3.2) % 70, u5=u5, r5=100 * (1 - t), u7=30 + u5 * 0.12, r7=60 - 3 * t, cache=cache, recent=recent_speed(t))
 
 
 def shoot(job):
@@ -53,7 +64,7 @@ def main():
     values = [scene(i / (FRAMES - 1)) for i in range(FRAMES)]
     durations = [FRAME_MS] * FRAMES
     durations[-1] = 1400                                   # 窗口结束前停一下
-    values.append(dict(values[-1], u5=0, r5=100, cache=60))  # 窗口重置
+    values.append(dict(values[-1], u5=0, r5=100, cache=60, recent=0))  # 窗口重置
     durations.append(1200)
     with tempfile.TemporaryDirectory() as tmp, ThreadPoolExecutor(6) as pool:
         files = list(pool.map(shoot, [(i, v, tmp) for i, v in enumerate(values)]))
