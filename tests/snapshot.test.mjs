@@ -100,19 +100,23 @@ test('留白可以用 MOKER_HUD_MARGIN 调整', () => {
 });
 
 test('一共三行；第三行是从模型图标垂下来的线，会话数据的块嵌在线上', () => {
-  assert.equal(run(base({ rate_limits: undefined })).trimEnd().split('\n').length, 3); // 没有额度数据也是三行
+  assert.equal(run(base({ rate_limits: undefined })).trimEnd().split('\n').length, 5); // 没有额度数据行数也不变
   for (const columns of [80, 100, 137, 200]) {
     const lines = text(run(base(), { columns })).trimEnd().split('\n');
-    assert.equal(lines.length, 3);
+    assert.equal(lines.length, 5);                            // 模型区块 3 行、空行、项目行
     const a = [...lines[0]], c = [...lines[2]];
     assert.equal(c.length, columns - MARGIN);                 // 线一直画到右边缘
     assert.ok(lines[2].startsWith(' └─ $  1.23 ─'));          // 拐角在模型图标正下方，花费块紧跟其后
     assert.equal(c.indexOf('Σ') - 1, a.indexOf(B.ctx));       // token 总量在上下文条正下方
     assert.equal(c.indexOf('»') - 1, a.indexOf(B.h5));        // 速度在 5H 正下方
+    assert.equal(c.indexOf('\uf02b') - 1, a.indexOf(B.d7));   // 会话名短：在 7D 正下方
     assert.equal(c.at(-1), '─');
   }
   // 没有会话记录时 token 总量和速度显示 —，块还在
   assert.match(text(run(base())).split('\n')[2], /Σ  — ─+ »  — ─/);
+  // 会话没起名：没有第四个块，线照旧画到右边缘
+  const bare = text(run(base({ session_name: undefined }))).split('\n')[2];
+  assert.ok(!bare.includes('\uf02b') && bare.endsWith('─') && width(bare) === 100 - MARGIN);
   assert.ok(run(base()).split('\n')[2].startsWith('\x1b[0m '));
 });
 
@@ -126,6 +130,45 @@ test('第三行：有会话记录时显示 token 总量和速度；窄终端从�
   assert.match(l3, /»  (\d+ t\/s|—) ─/);
   const narrow = text(run(input, { columns: 38 })).split('\n')[2];
   assert.ok(narrow.includes('$') && !narrow.includes('»'));
+});
+
+test('会话名长：四个块之间的线一样长，会话块贴着右边缘；再长就截短', () => {
+  const gaps = (l) => l.match(/─+/g).map((x) => x.length);
+  const long = text(run(base({ session_name: 'oauth-callback-and-token-refresh' }), { columns: 120 })).split('\n')[2];
+  assert.equal(width(long), 120 - MARGIN);
+  assert.ok(long.endsWith('oauth-callback-and-token-refresh '));
+  const g = gaps(long).slice(1); // 第一段是拐角线
+  assert.equal(g.length, 3);
+  assert.ok(Math.max(...g) - Math.min(...g) <= 1);
+  const huge = text(run(base({ session_name: 'x'.repeat(300) }), { columns: 120 })).split('\n')[2];
+  assert.equal(width(huge), 120 - MARGIN);
+  assert.ok(huge.endsWith('… '));
+  assert.deepEqual(gaps(huge).slice(1), [2, 2, 2]);
+});
+
+test('项目行：和模型区块之间空一行；不是 git 仓库时只有目录名', () => {
+  const lines = text(run(base())).trimEnd().split('\n');
+  assert.equal(lines[3], '\u2800');
+  assert.equal(lines[4], ' \uf07b  demo-project');
+});
+
+test('项目行：项目 ━━ 分支 ━━ 分支 ━━ worktree，放不下时把最长的名称截短', () => {
+  const git = (cwd, ...args) => execFileSync('git', ['-C', cwd, '-c', 'user.name=t', '-c', 'user.email=t@t', ...args], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] });
+  const repo = path.join(tmp, 'chain-repo');
+  fs.mkdirSync(repo);
+  git(repo, 'init', '-q', '-b', 'main');
+  git(repo, 'commit', '-q', '--allow-empty', '-m', 'init');
+  const wt = path.join(repo, '.claude', 'worktrees', 'login');
+  git(repo, 'worktree', 'add', '-q', '-b', 'feat/login', wt);
+  git(wt, 'commit', '-q', '--allow-empty', '-m', 'one');
+  git(wt, 'commit', '-q', '--allow-empty', '-m', 'two');
+  git(repo, 'branch', 'backup-old', 'feat/login'); // 没有被检出的分支不会被当成上一层
+
+  const at = (dir, columns = 120) => text(run(base({ workspace: { current_dir: dir } }), { columns })).trimEnd().split('\n')[4];
+  assert.equal(at(wt), ' \uf07b  chain-repo ━━ \ue0a0  main ━━ \ue0a0  feat/login ↑2 ━━ ⧉  login');
+  assert.match(at(repo), /^ \uf07b  chain-repo ━━ \ue0a0  main( ●)?$/);
+  const narrow = at(wt, 50);
+  assert.ok(width(narrow) <= 50 - MARGIN && narrow.includes('…') && narrow.includes('⧉'));
 });
 
 test('窄终端：每一行都不超过终端宽度；依次收起 7D、缓存方块、5H', () => {
