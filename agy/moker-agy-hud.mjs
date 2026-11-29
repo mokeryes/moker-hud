@@ -173,19 +173,29 @@ function parseModelAndVendor(d) {
   if (isClaude) logo = `${fg(251, 146, 60)}✳${R}`;
   else if (isOpenAI) logo = `${fg(52, 211, 153)}❂${R}`;
 
-  let clean = rawModel
+  // 名称 = 系列名 + 版本号（如 "Fable 5.2"、"3 Pro"），去掉厂商名和括号里的附注；两者的先后顺序跟原文一致
+  const tokens = rawModel
     .replace(/\([^)]*\)/g, '')
     .replace(/\[[^\]]*\]/g, '')
     .replace(/\b(google|anthropic|openai|gemini|claude|gpt)\b/gi, '')
-    .replace(/\b\d+(\.\d+)?\b/g, '')
     .replace(/[-_]+/g, ' ')
-    .trim();
-  if (!clean) {
-    const m = rawModel.match(/(Argon|Neon|Fable|Mythos|Opus|Sonnet|Haiku|Flash|Pro|Ultra|Nano)/i);
-    clean = m ? m[1] : rawModel.replace(/\([^)]*\)/g, '').trim();
+    .trim().split(/\s+/).filter(Boolean);
+  const wordIdx = tokens.findIndex((t) => /^[a-z]/i.test(t));
+  const isNum = (t) => /^\d{1,3}(\.\d+)*$/.test(t); // 位数多的是日期后缀，不算版本号
+  const numIdx = tokens.findIndex(isNum);
+  let version = '';
+  if (numIdx >= 0) {
+    version = tokens[numIdx];
+    // 模型 id 里的版本号是用连字符分开的（fable-5-2）：把紧跟着的一位数字接上
+    if (!version.includes('.') && isNum(tokens[numIdx + 1] || '') && !tokens[numIdx + 1].includes('.')) version += `.${tokens[numIdx + 1]}`;
   }
-  const token = clean.split(/\s+/)[0] || 'Model';
-  const shortName = token.charAt(0).toUpperCase() + token.slice(1).toLowerCase();
+  let word = wordIdx >= 0 ? tokens[wordIdx] : '';
+  if (!word) {
+    const m = rawModel.match(/(Argon|Neon|Fable|Mythos|Opus|Sonnet|Haiku|Flash|Pro|Ultra|Nano)/i);
+    word = m ? m[1] : (version ? '' : 'Model');
+  }
+  word = word && word.charAt(0).toUpperCase() + word.slice(1).toLowerCase();
+  const shortName = (numIdx >= 0 && wordIdx >= 0 && numIdx < wordIdx ? [version, word] : [word, version]).filter(Boolean).join(' ');
   return { logo, shortName, effortShort, effortStyle, isGemini };
 }
 
