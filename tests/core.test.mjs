@@ -13,7 +13,7 @@ process.env.MOKER_HUD_FONT = '1';
 process.env.MOKER_HUD_NOW = String(Date.UTC(2026, 0, 1));
 const core = await import('../lib/core.mjs');
 const { BARS, toEighths, usageBar, timeBar, visualWidth, parseModelAndVendor, getRemainingTimePct,
-  readTranscriptStats, fmtTokens, fmtUSD, rule, cacheState, cacheSquare, paceOf, fmtDuration, badge } = core;
+  readTranscriptStats, fmtTokens, fmtUSD, rule, cacheState, cacheSquare, badge, burnSpeed, tachColor, spread, chip } = core;
 const plain = (s) => s.replace(/\x1b\[[0-9;]*m/g, '');
 const count = (s, ch) => [...s].filter((c) => c === ch).length;
 
@@ -201,46 +201,13 @@ test('缓存方块：热 → 逐渐变淡 → 最后几分钟警示 → 失效�
   assert.equal(visualWidth(cacheSquare({ ttl: '1h', expires_at: nowSec + 600 })), 3); // 徽章 1 格 + 方块 2 格
 });
 
-test('超速判定：已用比例超过已过时间比例才算；窗口前 5% 不判定', () => {
-  const H5 = 5 * 3600;
-  assert.equal(paceOf(40, 50, H5), null);            // 时间过了 50%，用了 40%：没超速
-  assert.equal(paceOf(50, 50, H5), null);            // 正好踩在节奏上
-  assert.equal(paceOf(30, 97, H5), null);            // 才过了 3%，不判定
-  assert.equal(paceOf(30, null, H5), null);
-  // 时间过了 50%（2.5 小时）用了 80%：照这个速度再过 37.5 分钟用完
-  assert.equal(Math.round(paceOf(80, 50, H5).etaSec), 2250);
-  assert.equal(paceOf(100, 20, H5).etaSec, 0);       // 已经用完
-  // 按目前速度用完的时间一定早于重置时间
-  for (let used = 1; used < 100; used++) {
-    for (let rem = 0; rem <= 95; rem++) {
-      const p = paceOf(used, rem, H5);
-      assert.equal(p != null, used > 100 - rem);
-      if (p) assert.ok(p.etaSec < (H5 * rem) / 100 + 1e-6);
-    }
-  }
-});
-
-test('时长格式', () => {
-  assert.equal(fmtDuration(20), '1m');
-  assert.equal(fmtDuration(2250), '38m');
-  assert.equal(fmtDuration(3600), '1h');
-  assert.equal(fmtDuration(7800), '2h10m');
-  assert.equal(fmtDuration(86400), '1d');
-  assert.equal(fmtDuration(86400 * 3 + 3600 * 4), '3d4h');
-});
-
-test('超速时徽章变红', () => {
-  assert.notEqual(badge('h5', true), badge('h5'));
-  assert.ok(badge('h5', true).includes('38;2;255;70;90m'));
-});
-
 test('横线：提醒文字靠右，放不下时先让位给会话数据', () => {
-  const stats = ['$1.23', '266K tok', '62 t/s'], warn = '5H 约 40m 后用完';
+  const stats = ['$1.23', '266K tok', '62 t/s'], warn = '提醒文字 12 列宽';
   const wide = plain(rule(100, stats, warn));
   assert.equal(visualWidth(wide), 100);
   assert.ok(wide.includes('$1.23') && wide.endsWith(`▪ ${warn} ▪━━`));
   const narrow = plain(rule(45, stats, warn));
-  assert.ok(narrow.includes('62 t/s') && !narrow.includes('用完'));
+  assert.ok(narrow.includes('62 t/s') && !narrow.includes('提醒'));
   for (let w = 1; w <= 140; w++) assert.equal(visualWidth(rule(w, stats, warn)), w);
   assert.ok(plain(rule(60, [], warn)).includes(warn));
   // 再窄：会话数据从后往前去掉
@@ -249,4 +216,66 @@ test('横线：提醒文字靠右，放不下时先让位给会话数据', () =>
   const w16 = plain(rule(16, stats, warn));
   assert.ok(w16.includes('$1.23') && !w16.includes('tok'));
   assert.equal(plain(rule(8, stats, warn)), '━'.repeat(8));
+});
+
+test('转速表：倍速 = 最近的消耗速度 ÷ 刚好撑到重置的速度', () => {
+  const H5 = 5 * 3600, t0 = Date.UTC(2026, 0, 1);
+  const histFile = path.join(tmp, 'moker-hud', 'usage-history.json');
+  const at = (sec) => { process.env.MOKER_HUD_NOW = String(t0 + sec * 1000); };
+  fs.rmSync(histFile, { force: true });
+
+  // 历史不够长：退回整个窗口的平均速度。过了 50%（剩 50%），用了 25%：平均每小时 10%，剩下 2.5 小时要用 75%，可持续的是每小时 30%
+  at(0);
+  assert.ok(Math.abs(burnSpeed('h5', 25, 50, H5) - (10 / 30)) < 1e-9);
+  // 5 分钟后用到了 30%：最近每小时 60%，可持续的是 70% / (2.5h - 5min) ≈ 每小时 28.97%
+  at(300);
+  const rem = 50 - (300 / H5) * 100;
+  const s = burnSpeed('h5', 30, rem, H5);
+  assert.ok(Math.abs(s - 60 / (70 / ((H5 * rem) / 100 / 3600))) < 1e-6, String(s));
+  // 之后一直没再用：10 分钟的时间窗口里用量没变，速度回到 0
+  at(300 + 660);
+  burnSpeed('h5', 30, rem - 10, H5);
+  at(300 + 1320);
+  assert.equal(burnSpeed('h5', 30, rem - 20, H5), 0);
+  // 用量变小 = 窗口重置：旧历史作废，不会算出负的速度
+  at(300 + 1400);
+  assert.ok(burnSpeed('h5', 2, 99, H5) >= 0);
+  assert.equal(JSON.parse(fs.readFileSync(histFile, 'utf8')).h5.length, 1);
+  // 边界
+  assert.equal(burnSpeed('h5', 100, 40, H5), Infinity);
+  assert.equal(burnSpeed('h5', 50, null, H5), 0);
+  assert.equal(burnSpeed('d7', 0, 100, 7 * 86400), 0);
+  process.env.MOKER_HUD_NOW = String(t0);
+});
+
+test('转速表的颜色：越快越鲜艳，2 倍速以上不再变', () => {
+  assert.deepEqual(tachColor(0), [55, 140, 130]);
+  assert.deepEqual(tachColor(2), [255, 45, 105]);
+  assert.deepEqual(tachColor(Infinity), [255, 45, 105]);
+  assert.notDeepEqual(tachColor(0.5), tachColor(1));
+  assert.ok(badge('h5', [1, 2, 3]).includes('38;2;1;2;3m'));
+  assert.ok(badge('h5').includes('38;2;192;132;252m'));
+});
+
+test('均匀分布：最左贴左、最右贴右、空隙相等，总宽等于给定宽度', () => {
+  const units = ['aaaa', 'bb', 'cccccc', 'd'];
+  for (let w = 30; w <= 200; w++) {
+    const { line, at, width } = spread(units, w);
+    assert.equal(visualWidth(line), w);
+    assert.equal(width, w);
+    assert.equal(at[0], 0);
+    assert.equal(at[3], w - 1);
+    const gaps = [at[1] - 4, at[2] - at[1] - 2, at[3] - at[2] - 6];
+    assert.ok(Math.max(...gaps) - Math.min(...gaps) <= 1);
+  }
+  // 放不下时保持最小空隙，由调用方决定收起哪些
+  assert.equal(spread(units, 5).width, 13 + 3 * 2);
+  assert.equal(spread(units, 0).line, 'aaaa  bb  cccccc  d');
+  assert.equal(spread(['only'], 40).line, 'only');
+});
+
+test('内容块：彩色图标 + 深色底的正文', () => {
+  const c = chip('✳', [251, 146, 60], [['', 'Fable 5.2'], ['', ''], ['', 'M']]);
+  assert.equal(plain(c), ' ✳  Fable 5.2M ');
+  assert.ok(c.startsWith('\x1b[48;2;251;146;60m'));
 });

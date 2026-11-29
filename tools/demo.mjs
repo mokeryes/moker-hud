@@ -2,6 +2,8 @@
 // 在终端里检查进度条的实际显示：node tools/demo.mjs
 // 用同一组数值分别以"自定义字体"和"标准字符回退"两种方式调用真实的状态栏脚本。
 import { execFileSync } from 'node:child_process';
+import fs from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { cacheState } from '../lib/core.mjs';
@@ -9,6 +11,9 @@ import { cacheState } from '../lib/core.mjs';
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const script = path.join(root, 'claude', 'moker-claude-hud.mjs');
 const now = Math.floor(Date.now() / 1000);
+// 演示用的是假数据：状态文件（用量历史等）写到一个临时目录里，不能混进真实的那一份
+const sandbox = fs.mkdtempSync(path.join(os.tmpdir(), 'moker-hud-demo-'));
+process.on('exit', () => fs.rmSync(sandbox, { recursive: true, force: true }));
 
 function render({ ctx, u5, r5, u7, r7, cache = 55 }, font, columns) {
   const input = {
@@ -26,7 +31,7 @@ function render({ ctx, u5, r5, u7, r7, cache = 55 }, font, columns) {
     },
   };
   return execFileSync(process.execPath, [script], {
-    input: JSON.stringify(input), encoding: 'utf8', env: { ...process.env, MOKER_HUD_FONT: font ? '1' : '0', ...(columns ? { COLUMNS: String(columns) } : {}) },
+    input: JSON.stringify(input), encoding: 'utf8', env: { ...process.env, TMPDIR: sandbox, MOKER_HUD_FONT: font ? '1' : '0', COLUMNS: String(columns || process.stdout.columns || 100) },
   });
 }
 
@@ -51,8 +56,8 @@ title('━━ 每 1% 的变化（自定义字体，上下文与 5H 用量 9% →
 for (let p = 9; p <= 16; p++) process.stdout.write(render({ ctx: p, u5: p, r5: 100 - p, u7: 30, r7: 60 }, true));
 console.log('');
 
-title('━━ 窄终端：放不下时先截短名称，再依次收起 7D、缓存方块、5H ━━');
-for (const columns of [110, 90, 78, 64, 54, 44]) {
+title('━━ 不同的终端宽度：四个单位均匀分布；放不下时依次收起 7D、缓存方块、5H ━━');
+for (const columns of [130, 100, 78, 64, 50, 36]) {
   console.log(`\x1b[38;2;110;125;145m终端 ${columns} 列\x1b[0m`);
   process.stdout.write(render({ ctx: 37, u5: 70, r5: 60, u7: 30, r7: 60, cache: 40 }, true, columns));
 }
