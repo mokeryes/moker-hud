@@ -3,9 +3,9 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import {
-  BADGE_PAD, BARS, BOLD, C_AHEAD, C_BEHIND, C_DIM, C_DIRTY, C_GIT,
-  C_MODEL_TEXT, C_PROJ, C_SEP, C_SESSION, C_WT, R, badge, cacheSquare, fmtTokens,
-  fmtUSD, getGit, getRemainingTimePct, parseModelAndVendor, readTranscriptStats, rule, timeBar, truncate,
+  ALERT, BADGE_PAD, BARS, BOLD, C_AHEAD, C_BEHIND, C_DIM, C_DIRTY, C_GIT,
+  C_MODEL_TEXT, C_PROJ, C_SEP, C_SESSION, C_WT, R, badge, cacheSquare, fg, fmtDuration, fmtTokens,
+  fmtUSD, getGit, getRemainingTimePct, paceOf, parseModelAndVendor, readTranscriptStats, rule, timeBar, truncate,
   usageBar, visualWidth,
 } from '../lib/core.mjs';
 
@@ -19,6 +19,7 @@ try { d = JSON.parse(raw); } catch { process.exit(0); }
 const SEP = ` ${C_SEP}│${R} `;
 const row1 = [], row2 = [];   // 左侧文字段
 const bars1 = [], bars2 = []; // 右侧额度条：第一行用量，第二行剩余时间
+const paces = [];              // 超速的窗口：{ name, etaSec }
 
 // 额度：第一行用量，第二行剩余时间，上下对齐
 const rl = d.rate_limits;
@@ -34,7 +35,10 @@ if (rl && typeof rl === 'object') {
     const remTimePct = getRemainingTimePct(v.resets_at, windowSec);
     // 重置时间已过：窗口还没重新开始，传入的用量是上个窗口的旧值，按 0 处理；时间条画满
     const expired = remTimePct == null && v.resets_at != null;
-    bars1.push(badge(key) + usageBar(expired ? 0 : usedPct, BARS[key]));
+    // 超速：徽章变红，并记下按目前速度多久用完
+    const pace = expired ? null : paceOf(usedPct, remTimePct, windowSec);
+    if (pace) paces.push({ name: key === 'h5' ? '5H' : '7D', ...pace });
+    bars1.push(badge(key, !!pace) + usageBar(expired ? 0 : usedPct, BARS[key]));
     bars2.push(BADGE_PAD + timeBar(remTimePct ?? 100, BARS[key]));
   }
 }
@@ -93,7 +97,7 @@ if (ts) {
 
 // 第一行：模型 │ 会话 │ 上下文 │ 5H 用量 │ 7D 用量
 // 第二行：项目 │ worktree │ 分支  │ 5H 时间 │ 7D 时间（左侧补空格，让时间条正好在用量条正下方）
-// 第三行：横线，里面嵌着花费 · token 总消耗 · 输出速度
+// 第三行：横线，左边嵌着花费 · token 总消耗 · 输出速度，超速时右边嵌着预计多久用完
 let line1 = row1.join(SEP), line2 = row2.join(SEP);
 if (bars1.length) {
   const w = Math.max(visualWidth(line1), visualWidth(line2));
@@ -102,4 +106,10 @@ if (bars1.length) {
 }
 const cols = parseInt(process.env.COLUMNS, 10);
 const ruleW = cols > 0 ? cols : Math.max(visualWidth(line1), visualWidth(line2));
-process.stdout.write(`${line1}\n${line2}\n${rule(ruleW, stats)}\n`);
+// 超速提醒：两个窗口都超速时只报最先用完的那个
+paces.sort((a, b) => a.etaSec - b.etaSec);
+const C_ALERT = fg(...ALERT);
+const alertText = !paces.length ? ''
+  : paces[0].etaSec <= 0 ? `${C_ALERT}${paces[0].name} 已用完${R}`
+    : `${C_ALERT}${paces[0].name} 约 ${fmtDuration(paces[0].etaSec)} 后用完${R}`;
+process.stdout.write(`${line1}\n${line2}\n${rule(ruleW, stats, alertText)}\n`);

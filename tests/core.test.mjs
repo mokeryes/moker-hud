@@ -12,7 +12,7 @@ process.env.MOKER_HUD_FONT = '1';
 process.env.MOKER_HUD_NOW = String(Date.UTC(2026, 0, 1));
 const core = await import('../lib/core.mjs');
 const { BARS, toEighths, usageBar, timeBar, visualWidth, parseModelAndVendor, getRemainingTimePct,
-  readTranscriptStats, fmtTokens, fmtUSD, rule, cacheState, cacheSquare } = core;
+  readTranscriptStats, fmtTokens, fmtUSD, rule, cacheState, cacheSquare, paceOf, fmtDuration, badge } = core;
 const plain = (s) => s.replace(/\x1b\[[0-9;]*m/g, '');
 const count = (s, ch) => [...s].filter((c) => c === ch).length;
 
@@ -148,4 +148,48 @@ test('缓存方块：热 → 逐渐变淡 → 最后几分钟警示 → 失效�
   assert.equal(cacheState({ ttl: '1h' }), null);
   assert.equal(cacheSquare(undefined), '');
   assert.equal(visualWidth(cacheSquare({ ttl: '1h', expires_at: nowSec + 600 })), 3); // 徽章 1 格 + 方块 2 格
+});
+
+test('超速判定：已用比例超过已过时间比例才算；窗口前 5% 不判定', () => {
+  const H5 = 5 * 3600;
+  assert.equal(paceOf(40, 50, H5), null);            // 时间过了 50%，用了 40%：没超速
+  assert.equal(paceOf(50, 50, H5), null);            // 正好踩在节奏上
+  assert.equal(paceOf(30, 97, H5), null);            // 才过了 3%，不判定
+  assert.equal(paceOf(30, null, H5), null);
+  // 时间过了 50%（2.5 小时）用了 80%：照这个速度再过 37.5 分钟用完
+  assert.equal(Math.round(paceOf(80, 50, H5).etaSec), 2250);
+  assert.equal(paceOf(100, 20, H5).etaSec, 0);       // 已经用完
+  // 按目前速度用完的时间一定早于重置时间
+  for (let used = 1; used < 100; used++) {
+    for (let rem = 0; rem <= 95; rem++) {
+      const p = paceOf(used, rem, H5);
+      assert.equal(p != null, used > 100 - rem);
+      if (p) assert.ok(p.etaSec < (H5 * rem) / 100 + 1e-6);
+    }
+  }
+});
+
+test('时长格式', () => {
+  assert.equal(fmtDuration(20), '1m');
+  assert.equal(fmtDuration(2250), '38m');
+  assert.equal(fmtDuration(3600), '1h');
+  assert.equal(fmtDuration(7800), '2h10m');
+  assert.equal(fmtDuration(86400), '1d');
+  assert.equal(fmtDuration(86400 * 3 + 3600 * 4), '3d4h');
+});
+
+test('超速时徽章变红', () => {
+  assert.notEqual(badge('h5', true), badge('h5'));
+  assert.ok(badge('h5', true).includes('38;2;255;70;90m'));
+});
+
+test('横线：提醒文字靠右，放不下时先让位给会话数据', () => {
+  const stats = ['$1.23', '266K tok', '62 t/s'], warn = '5H 约 40m 后用完';
+  const wide = plain(rule(100, stats, warn));
+  assert.equal(visualWidth(wide), 100);
+  assert.ok(wide.includes('$1.23') && wide.endsWith(`▪ ${warn} ▪━━`));
+  const narrow = plain(rule(45, stats, warn));
+  assert.ok(narrow.includes('62 t/s') && !narrow.includes('用完'));
+  for (let w = 1; w <= 140; w++) assert.equal(visualWidth(rule(w, stats, warn)), w);
+  assert.ok(plain(rule(60, [], warn)).includes(warn));
 });

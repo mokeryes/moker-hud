@@ -37,6 +37,8 @@ const cases = {
   fresh: [base({ context_window: { used_percentage: 0 }, cost: {}, rate_limits: { five_hour: { used_percentage: 0, resets_at: nowSec + 18000 }, seven_day: { used_percentage: 0, resets_at: nowSec + 604800 } } })],
   full: [base({ prompt_cache: { ttl: '1h', expires_at: nowSec + 120 }, context_window: { used_percentage: 100 }, rate_limits: { five_hour: { used_percentage: 100, resets_at: nowSec + 600 }, seven_day: { used_percentage: 99, resets_at: nowSec + 3600 } } })],
   expired: [base({ prompt_cache: { ttl: '1h', expires_at: nowSec - 5 }, rate_limits: { five_hour: { used_percentage: 80, resets_at: nowSec - 60 }, seven_day: { used_percentage: 30, resets_at: nowSec + 362880 } } })],
+  // 5H 过了 40% 用了 70%（超速），7D 过了 60% 用了 85%（超速，但 5H 先用完）
+  overspeed: [base({ rate_limits: { five_hour: { used_percentage: 70, resets_at: nowSec + 10800 }, seven_day: { used_percentage: 85, resets_at: nowSec + 241920 } } })],
   'no-limits': [base({ rate_limits: undefined, session_name: undefined, prompt_cache: undefined })],
 };
 const visible = (s) => s.replaceAll('\x1b', '␛'); // 快照里把转义符换成看得见的字符
