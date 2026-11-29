@@ -192,4 +192,10 @@ test('横线：提醒文字靠右，放不下时先让位给会话数据', () =>
   assert.ok(narrow.includes('62 t/s') && !narrow.includes('用完'));
   for (let w = 1; w <= 140; w++) assert.equal(visualWidth(rule(w, stats, warn)), w);
   assert.ok(plain(rule(60, [], warn)).includes(warn));
+  // 再窄：会话数据从后往前去掉
+  const w30 = plain(rule(30, stats, warn));
+  assert.ok(w30.includes('266K tok') && !w30.includes('t/s'));
+  const w16 = plain(rule(16, stats, warn));
+  assert.ok(w16.includes('$1.23') && !w16.includes('tok'));
+  assert.equal(plain(rule(8, stats, warn)), '━'.repeat(8));
 });

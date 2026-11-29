@@ -10,7 +10,7 @@ const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const script = path.join(root, 'claude', 'moker-claude-hud.mjs');
 const now = Math.floor(Date.now() / 1000);
 
-function render({ ctx, u5, r5, u7, r7, cache = 55 }, font) {
+function render({ ctx, u5, r5, u7, r7, cache = 55 }, font, columns) {
   const input = {
     session_name: 'hud-dev',
     model: { display_name: 'Fable 5.2' },
@@ -26,7 +26,7 @@ function render({ ctx, u5, r5, u7, r7, cache = 55 }, font) {
     },
   };
   return execFileSync(process.execPath, [script], {
-    input: JSON.stringify(input), encoding: 'utf8', env: { ...process.env, MOKER_HUD_FONT: font ? '1' : '0' },
+    input: JSON.stringify(input), encoding: 'utf8', env: { ...process.env, MOKER_HUD_FONT: font ? '1' : '0', ...(columns ? { COLUMNS: String(columns) } : {}) },
   });
 }
 
@@ -50,6 +50,12 @@ for (const font of [true, false]) {
 title('━━ 每 1% 的变化（自定义字体，上下文与 5H 用量 9% → 16%，5H 剩余 91% → 84%）━━');
 for (let p = 9; p <= 16; p++) process.stdout.write(render({ ctx: p, u5: p, r5: 100 - p, u7: 30, r7: 60 }, true));
 console.log('');
+
+title('━━ 窄终端：放不下时先截短名称，再依次收起 7D、缓存方块、5H ━━');
+for (const columns of [110, 90, 78, 64, 54, 44]) {
+  console.log(`\x1b[38;2;110;125;145m终端 ${columns} 列\x1b[0m`);
+  process.stdout.write(render({ ctx: 37, u5: 70, r5: 60, u7: 30, r7: 60, cache: 40 }, true, columns));
+}
 
 title('━━ 缓存方块的颜色（缓存寿命 1 小时，从刚回满到失效，每 1% 一档）━━');
 {
