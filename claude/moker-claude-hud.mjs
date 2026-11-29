@@ -39,35 +39,43 @@ const USAGE_STOPS = [
   [255, 45, 105],
 ];
 
-// 进度条：13 格 = 104 小段，数值每变化 1% 至少前进 1/8 格，100% 正好填满。
+// 进度条：每格 8 小段，数值每变化 1% 至少前进 1/8 格，100% 正好填满。
 // 用量条占满第一行的整行高，带等高的深色背景；重置时间是第二行最上面 1/8 的细线，紧贴在用量条下方。
 // 用量条用标准字符画：字符色是用量，格子底色是背景，所以两者天然等高。
 // 时间细线的形状标准字符里没有，由项目自带的字体 Moker HUD 提供（U+E110–U+E117，见 font/build_font.py）；
 // 没装字体时退回标准字符：线身半高，只有端点那一格是全高的；标签徽章不显示。
-const BAR_W = 13, BAR_E = BAR_W * 8;
+//
+// 时间线按自然单位分段：5H 分 5 段（每段 1 小时），7D 分 7 段（每段 1 天），数剩下几段就是还剩几小时 / 几天。
+// 条宽取分段数的整数倍（5H 每段 3 格，7D 每段 2 格），段的分界正好落在格子边界上：
+// 一格只能有一种颜色，这样相邻两段才能各用各的颜色。colors = [主题色, 交替色]，最右一段用主题色。
+const BARS = {
+  ctx: { w: 13 },
+  h5: { w: 15, seg: 3, colors: [[192, 132, 252], [110, 120, 255]] }, // 电光紫 / 靛蓝
+  d7: { w: 14, seg: 2, colors: [[251, 191, 36], [249, 115, 22]] },   // 暖珀金 / 橙
+};
 const TRACK = [36, 46, 62]; // 用量条的背景色
 const FONT_DIRS = [['Library', 'Fonts'], ['.local', 'share', 'fonts'], ['.fonts']]; // macOS / Linux
 const HAS_FONT = process.env.MOKER_HUD_FONT === '1' || (process.env.MOKER_HUD_FONT !== '0'
   && FONT_DIRS.some((d) => fs.existsSync(path.join(os.homedir(), ...d, 'MokerHud.ttf'))));
 const G_TIME = 0xe110; // +0 = 整格线身，+n = 右起 n/8 宽的端点
 // 标签徽章：整格高的实心色块，字母竖排镂空，紧贴在条的左端。只有装了字体才显示。
-const BADGE = { ctx: ['\ue118', [148, 163, 184]], h5: ['\ue119', [192, 132, 252]], d7: ['\ue11a', [251, 191, 36]] };
+const BADGE = { ctx: ['', [148, 163, 184]], h5: ['', [192, 132, 252]], d7: ['', [251, 191, 36]] };
 const badge = (key) => (HAS_FONT ? `${fg(...BADGE[key][1])}${BADGE[key][0]}${R}` : '');
 const BADGE_PAD = HAS_FONT ? ' ' : ''; // 第二行时间线前面补一格，和上面的徽章对齐
 const LEFT = ['', '▏', '▎', '▍', '▌', '▋', '▊', '▉']; // 标准字符：左起 n/8 块（全高）
 const clamp8 = (x) => Math.max(0, Math.min(8, x));
-const toEighths = (pct) => {
+const toEighths = (pct, w) => {
   const p = Math.max(0, Math.min(100, pct));
-  return p > 0 ? Math.max(1, Math.round((p * BAR_E) / 100)) : 0;
+  return p > 0 ? Math.max(1, Math.round((p * w * 8) / 100)) : 0;
 };
 
 // 用量条（上下文 / 5H / 7D）：左起增长，逐格取彩虹色，未用部分是背景色
-function usageBar(usedPct) {
-  const used = toEighths(usedPct);
+function usageBar(usedPct, { w }) {
+  const used = toEighths(usedPct, w);
   let out = '';
-  for (let i = 0; i < BAR_W; i++) {
+  for (let i = 0; i < w; i++) {
     const f = clamp8(used - 8 * i); // 本格已用的小段数
-    const rgb = sampleGradient(USAGE_STOPS, i / (BAR_W - 1));
+    const rgb = sampleGradient(USAGE_STOPS, i / (w - 1));
     out += `${bg(...TRACK)}${f === 0 ? ' ' : `${fg(...rgb)}${f === 8 ? '█' : LEFT[f]}`}${R}`;
   }
   return out;
@@ -75,12 +83,15 @@ function usageBar(usedPct) {
 
 // 时间条（第二行）：右侧是剩余时间，左侧已流逝的部分留空。
 // 细线出现在用量条的正下方 = 超速；细线左端与用量条右端之间有空隙 = 还有余量。
-function timeBar(remPct, rgb) {
-  const start = BAR_E - toEighths(remPct);
+function timeBar(remPct, { w, seg, colors }) {
+  const start = w * 8 - toEighths(remPct, w);
   let out = '';
-  for (let i = 0; i < BAR_W; i++) {
-    const n = 8 - clamp8(start - 8 * i); // 本格剩余时间的小段数（靠右）
+  for (let i = 0; i < w; i++) {
+    let n = 8 - clamp8(start - 8 * i); // 本格剩余时间的小段数（靠右）
     if (n === 0) { out += ' '; continue; }
+    const rgb = colors[Math.floor((w - 1 - i) / seg) % 2]; // 从右往左数，两色交替
+    // 每段的第一格最左边留 1/8 格的缺口当刻度；线的左端已经退进这一格时，缺口自然消失
+    if (HAS_FONT && n === 8 && i > 0 && i % seg === 0) n = 7;
     if (HAS_FONT) out += `${fg(...rgb)}${String.fromCodePoint(G_TIME + (n === 8 ? 0 : n))}${R}`;
     else out += `${n === 8 ? `${fg(...rgb)}▀` : `\x1b[7m${fg(...rgb)}${LEFT[8 - n]}`}${R}`; // 端点格用反显
   }
@@ -204,18 +215,18 @@ function visualWidth(str) {
 const rl = d.rate_limits;
 if (rl && typeof rl === 'object') {
   const windows = [
-    ['h5', rl.five_hour, 5 * 3600, [192, 132, 252]],   // 5H 电光紫
-    ['d7', rl.seven_day, 7 * 86400, [251, 191, 36]],   // 7D 暖珀金
+    ['h5', rl.five_hour, 5 * 3600],
+    ['d7', rl.seven_day, 7 * 86400],
   ];
-  for (const [key, v, windowSec, themeRGB] of windows) {
+  for (const [key, v, windowSec] of windows) {
     if (!v || typeof v !== 'object') continue;
     const usedPct = v.used_percentage;
     if (typeof usedPct !== 'number' || !Number.isFinite(usedPct)) continue;
     const remTimePct = getRemainingTimePct(v.resets_at, windowSec);
     // 重置时间已过：窗口还没重新开始，传入的用量是上个窗口的旧值，按 0 处理；时间条画满
     const expired = remTimePct == null && v.resets_at != null;
-    bars1.push(badge(key) + usageBar(expired ? 0 : usedPct));
-    bars2.push(BADGE_PAD + timeBar(remTimePct ?? 100, themeRGB));
+    bars1.push(badge(key) + usageBar(expired ? 0 : usedPct, BARS[key]));
+    bars2.push(BADGE_PAD + timeBar(remTimePct ?? 100, BARS[key]));
   }
 }
 
@@ -237,7 +248,7 @@ const usedTokens = cu.input_tokens != null
   ? (cu.input_tokens || 0) + (cu.cache_creation_input_tokens || 0) + (cu.cache_read_input_tokens || 0)
   : null;
 if (ctxUsedPct == null && usedTokens != null && size > 0) ctxUsedPct = (usedTokens / size) * 100;
-row1.push(badge('ctx') + usageBar(Number.isFinite(ctxUsedPct) ? ctxUsedPct : 0));
+row1.push(badge('ctx') + usageBar(Number.isFinite(ctxUsedPct) ? ctxUsedPct : 0, BARS.ctx));
 
 const dir = d.workspace?.current_dir || d.cwd;
 const git = getGit(dir);
