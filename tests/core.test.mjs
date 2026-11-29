@@ -12,7 +12,7 @@ process.env.MOKER_HUD_FONT = '1';
 process.env.MOKER_HUD_NOW = String(Date.UTC(2026, 0, 1));
 const core = await import('../lib/core.mjs');
 const { BARS, toEighths, usageBar, timeBar, visualWidth, parseModelAndVendor, getRemainingTimePct,
-  readTranscriptStats, fmtTokens, fmtUSD, rule } = core;
+  readTranscriptStats, fmtTokens, fmtUSD, rule, cacheState, cacheSquare } = core;
 const plain = (s) => s.replace(/\x1b\[[0-9;]*m/g, '');
 const count = (s, ch) => [...s].filter((c) => c === ch).length;
 
@@ -125,4 +125,27 @@ test('会话记录统计：按回复 id 去重，只读增量，不算缓存读�
   const again = readTranscriptStats(file, 'sess'); // 没有新的完整行：结果不变
   assert.equal(again.done + again.cur.tokens, 310 + 1110);
   assert.equal(readTranscriptStats(path.join(tmp, 'missing.jsonl'), 'sess'), null);
+});
+
+test('缓存方块：热 → 逐渐变淡 → 最后几分钟警示 → 失效变灰', () => {
+  const nowSec = Number(process.env.MOKER_HUD_NOW) / 1000;
+  const at = (min, ttl = '1h') => cacheState({ ttl, expires_at: nowSec + min * 60 });
+  assert.deepEqual(at(60).rgb, [255, 110, 30]);
+  assert.equal(at(30).level, 'hot');
+  assert.ok(at(30).rgb[0] < at(60).rgb[0] && at(30).rgb[0] > at(6).rgb[0]); // 越久越淡
+  assert.equal(at(5).level, 'warn');
+  assert.equal(at(0.5).level, 'warn');
+  assert.equal(at(0).level, 'cold');
+  assert.equal(at(-10).level, 'cold');
+  assert.equal(at(4, '5m').level, 'hot');   // 缓存只有 5 分钟时，提醒时段是最后 1 分钟
+  assert.equal(at(0.9, '5m').level, 'warn');
+  // 每 1% 一档颜色，100 档各不相同
+  const colors = new Set();
+  for (let p = 1; p <= 100; p++) colors.add(cacheState({ ttl: '100s', expires_at: nowSec + p - 0.5 }).rgb.join(','));
+  assert.equal(colors.size >= 80, true); // 最后 20% 是警示色，占 1 档；其余 80 档互不相同
+  assert.equal(new Set(Array.from({ length: 100 }, (_, i) => cacheState({ ttl: '1000h', expires_at: nowSec + (i + 0.5) * 36000 }).rgb.join(','))).size, 100);
+  assert.equal(cacheState(undefined), null);
+  assert.equal(cacheState({ ttl: '1h' }), null);
+  assert.equal(cacheSquare(undefined), '');
+  assert.equal(visualWidth(cacheSquare({ ttl: '1h', expires_at: nowSec + 600 })), 3); // 徽章 1 格 + 方块 2 格
 });

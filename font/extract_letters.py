@@ -16,7 +16,7 @@ from fontTools.pens.boundsPen import BoundsPen
 from fontTools.pens.recordingPen import RecordingPen
 from fontTools.ttLib import TTFont
 
-LETTERS = "CTX5H7D"
+LETTERS = "CTX5H7DMP"
 
 
 def main(src):

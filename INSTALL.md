@@ -24,6 +24,7 @@ Claude Code 和 Antigravity CLI（agy）的两行状态栏：
 - 时间细线出现在用量条正下方就是超速；两者之间有空隙就是还有余量。
 - 时间细线按自然单位分段：5H 分 5 段（每段 1 小时），7D 分 7 段（每段 1 天）。相邻两段颜色交替，中间留一道缺口，数剩下几段就是还剩几小时或几天。
 - 每根条左端有一个竖排的小徽章，标明 CTX（上下文）、5H、7D。
+- 上下文条前面有一个带 TMP 徽章的小方块，用颜色表示提示缓存的热度（只有 Claude Code 版有）：刚回复完是鲜艳的暖橙，随时间变淡；最后 5 分钟变成亮黄；失效后变灰。缓存有效时下一条消息按一成的价格读上下文，失效后要按全价重写。
 - 其余信息：模型和思考强度、会话名、项目名、worktree、分支（改动标记、领先和落后的提交数）。
 - 第三行是一条占满终端宽度的横线（只有 Claude Code 版有），里面嵌着本次会话的三项数据：
   - 等额 API 花费：Claude Code 按官方标价估算的美元数，不是实际账单。
@@ -85,7 +86,7 @@ Claude Code：在 `~/.claude/settings.json` 里设置 `statusLine`，其他字�
 }
 ```
 
-可选：加上 `"refreshInterval": 60`（单位是秒），时间线在空闲时也会自己走。
+建议加上 `"refreshInterval": 30`（单位是秒）：不加的话状态栏只在对话有动静时重画，空闲时时间线不会走，缓存方块也不会变色。
 
 agy：运行一次下面的命令，它会写好 `~/.gemini/antigravity-cli/settings.json` 里的 `statusLine`。
 
@@ -145,7 +146,7 @@ sh tools/install.sh
 | `claude/moker-claude-hud.mjs` | Claude Code 的状态栏脚本 |
 | `agy/moker-agy-hud.mjs` | agy 的状态栏脚本 |
 | `lib/core.mjs` | 共用模块：进度条、模型名、git、会话记录统计（Claude Code 版引用） |
-| `font/MokerHud.ttf` | 字体成品（时间线和标签徽章用的 11 个自定义字符，U+E110–U+E11A） |
+| `font/MokerHud.ttf` | 字体成品（时间线和标签徽章用的 12 个自定义字符，U+E110–U+E11B） |
 | `font/build_font.py` | 字体生成脚本 |
 | `font/letters.json` | 徽章字母的轮廓（取自 Maple Mono ExtraBold） |
 | `font/extract_letters.py` | 从开源字体里提取字母轮廓的脚本 |
