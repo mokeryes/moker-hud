@@ -4,6 +4,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import { execFileSync } from 'node:child_process';
 
 // 这些环境变量在模块加载时读取，所以要先设好再引入
 const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'moker-hud-test-'));
@@ -103,7 +104,7 @@ test('横线的宽度始终等于给定的列数', () => {
   }
 });
 
-test('会话记录统计：按回复 id 去重，只读增量，不算缓存读取和子代理', () => {
+test('会话记录统计：按回复 id 去重，只读增量，不算缓存读取；子代理的用量计入总数', () => {
   const file = path.join(tmp, 'transcript.jsonl');
   const rec = (id, ts, usage, extra = {}) => `${JSON.stringify({ type: 'assistant', timestamp: ts, message: { id, usage }, ...extra })}\n`;
   const user = (ts) => `${JSON.stringify({ type: 'user', timestamp: ts })}\n`;
@@ -111,20 +112,70 @@ test('会话记录统计：按回复 id 去重，只读增量，不算缓存读�
   fs.writeFileSync(file, user('2026-01-01T00:00:00Z')
     + rec('m1', '2026-01-01T00:00:02Z', u(200))
     + rec('m1', '2026-01-01T00:00:04Z', u(200))          // 同一条回复的第二个内容块
-    + rec('s1', '2026-01-01T00:00:05Z', u(5000), { isSidechain: true }));
+    + rec('s1', '2026-01-01T00:00:05Z', u(5000), { isSidechain: true })); // 主文件里的子代理行不算
   let st = readTranscriptStats(file, 'sess');
-  assert.equal(st.done + st.cur.tokens, 310);
+  assert.equal(st.total, 310);
   assert.equal(st.speed, 200 / 4);
 
   fs.appendFileSync(file, user('2026-01-01T00:01:00Z') + rec('m2', '2026-01-01T00:01:10Z', u(1000)));
   fs.appendFileSync(file, '{"type":"assistant","timestamp":"2026-01-01T00:02:00Z","message":{"id":"m3"'); // 还没写完的一行
   st = readTranscriptStats(file, 'sess');
-  assert.equal(st.done + st.cur.tokens, 310 + 1110);
+  assert.equal(st.total, 310 + 1110);
   assert.equal(st.speed, 100);
+  assert.equal(readTranscriptStats(file, 'sess').total, 310 + 1110); // 没有新的完整行：结果不变
 
-  const again = readTranscriptStats(file, 'sess'); // 没有新的完整行：结果不变
-  assert.equal(again.done + again.cur.tokens, 310 + 1110);
+  // 子代理：记录在 <会话记录名>/subagents/ 下，用量计入总数，但不影响速度
+  const subDir = path.join(tmp, 'transcript', 'subagents');
+  fs.mkdirSync(subDir, { recursive: true });
+  const sub = path.join(subDir, 'agent-a.jsonl');
+  fs.writeFileSync(sub, user('2026-01-01T00:03:00Z') + rec('a1', '2026-01-01T00:03:01Z', u(4000), { isSidechain: true }));
+  st = readTranscriptStats(file, 'sess');
+  assert.equal(st.total, 310 + 1110 + 4110);
+  assert.equal(st.speed, 100);
+  fs.appendFileSync(sub, rec('a2', '2026-01-01T00:03:30Z', u(90), { isSidechain: true }));
+  fs.writeFileSync(path.join(subDir, 'agent-b.jsonl'), rec('b1', '2026-01-01T00:04:00Z', u(390), { isSidechain: true }));
+  assert.equal(readTranscriptStats(file, 'sess').total, 310 + 1110 + 4110 + 200 + 500);
+
+  // 状态文件丢了：从头读，结果一样
+  fs.rmSync(path.join(tmp, 'moker-hud'), { recursive: true, force: true });
+  assert.equal(readTranscriptStats(file, 'sess').total, 310 + 1110 + 4110 + 200 + 500);
   assert.equal(readTranscriptStats(path.join(tmp, 'missing.jsonl'), 'sess'), null);
+});
+
+test('git 结果缓存 5 秒', () => {
+  const repo = path.join(tmp, 'repo');
+  fs.mkdirSync(repo);
+  execFileSync('git', ['init', '-q', '-b', 'first', repo]);
+  assert.equal(core.getGit(repo).branch, 'first');
+  execFileSync('git', ['-C', repo, 'checkout', '-q', '-b', 'second']);
+  assert.equal(core.getGit(repo).branch, 'first');  // 缓存期内不重新查
+  // 把缓存的时间改到 6 秒前：过期后重新查
+  const dir = path.join(tmp, 'moker-hud');
+  for (const name of fs.readdirSync(dir).filter((n) => n.startsWith('git-'))) {
+    const file = path.join(dir, name), c = JSON.parse(fs.readFileSync(file, 'utf8'));
+    fs.writeFileSync(file, JSON.stringify({ ...c, at: c.at - 6000 }));
+  }
+  assert.equal(core.getGit(repo).branch, 'second');
+  assert.equal(core.getGit(path.join(tmp, 'not-a-repo-' + Date.now())), null);
+});
+
+test('清理：超过 7 天没更新的状态文件被删除，每天最多检查一次', () => {
+  const dir = path.join(tmp, 'moker-hud');
+  fs.mkdirSync(dir, { recursive: true });
+  fs.rmSync(path.join(dir, '.cleanup'), { force: true });
+  const old = path.join(dir, 'old-session.json'), recent = path.join(dir, 'recent-session.json');
+  fs.writeFileSync(old, '{}');
+  fs.writeFileSync(recent, '{}');
+  const eightDaysAgo = new Date(Date.now() - 8 * 86400e3);
+  fs.utimesSync(old, eightDaysAgo, eightDaysAgo);
+  core.cleanupState();
+  assert.equal(fs.existsSync(old), false);
+  assert.equal(fs.existsSync(recent), true);
+  // 刚检查过：再放一个旧文件也不会马上删
+  fs.writeFileSync(old, '{}');
+  fs.utimesSync(old, eightDaysAgo, eightDaysAgo);
+  core.cleanupState();
+  assert.equal(fs.existsSync(old), true);
 });
 
 test('缓存方块：热 → 逐渐变淡 → 最后几分钟警示 → 失效变灰', () => {

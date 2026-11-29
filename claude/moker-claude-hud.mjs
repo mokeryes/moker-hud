@@ -4,7 +4,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import {
   ALERT, BADGE_PAD, BARS, BOLD, C_AHEAD, C_BEHIND, C_DIM, C_DIRTY, C_GIT,
-  C_MODEL_TEXT, C_PROJ, C_SEP, C_SESSION, C_WT, R, badge, cacheSquare, fg, fmtDuration, fmtTokens,
+  C_MODEL_TEXT, C_PROJ, C_SEP, C_SESSION, C_WT, R, badge, cacheSquare, cleanupState, fg, fmtDuration, fmtTokens,
   fmtUSD, getGit, getRemainingTimePct, paceOf, parseModelAndVendor, readTranscriptStats, rule, timeBar, truncate,
   usageBar, visualWidth,
 } from '../lib/core.mjs';
@@ -130,10 +130,10 @@ const cost = d.cost?.total_cost_usd;
 if (typeof cost === 'number' && Number.isFinite(cost) && cost > 0) stats.push(fmtUSD(cost));
 const ts = readTranscriptStats(d.transcript_path, d.session_id);
 if (ts) {
-  const total = ts.done + (ts.cur?.tokens || 0);
-  if (total > 0) stats.push(`${fmtTokens(total)} tok`);
+  if (ts.total > 0) stats.push(`${fmtTokens(ts.total)} tok`);
   if (ts.speed) stats.push(`${Math.round(ts.speed)} t/s`);
 }
+cleanupState();
 
 // 超速提醒：两个窗口都超速时只报最先用完的那个
 paces.sort((a, b) => a.etaSec - b.etaSec);
