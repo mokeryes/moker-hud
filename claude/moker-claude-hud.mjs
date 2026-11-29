@@ -3,9 +3,9 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import {
-  BADGE_PAD, BARS, BOLD, C_AHEAD, C_BEHIND, C_DIM, C_DIRTY, C_MODEL_TEXT, C_SEP, R,
+  BADGE_PAD, BOLD, C_AHEAD, C_BEHIND, C_DIM, C_DIRTY, C_MODEL_TEXT, C_SEP, R,
   badge, burnSpeed, cacheSquare, chip, cleanupState, fg, fmtTokens, fmtUSD, getGit, getRemainingTimePct, lerpRGB,
-  parseModelAndVendor, readTranscriptStats, spread, tachColor, timeBar, usageBar, visualWidth,
+  parseModelAndVendor, readTranscriptStats, spread, stretchBars, tachColor, timeBar, usageBar, visualWidth,
 } from '../lib/core.mjs';
 
 let raw = '';
@@ -41,10 +41,10 @@ const usedTokens = cu.input_tokens != null
   ? (cu.input_tokens || 0) + (cu.cache_creation_input_tokens || 0) + (cu.cache_read_input_tokens || 0)
   : null;
 if (ctxUsedPct == null && usedTokens != null && size > 0) ctxUsedPct = (usedTokens / size) * 100;
-const ctxUnit = badge('ctx') + usageBar(Number.isFinite(ctxUsedPct) ? ctxUsedPct : 0, BARS.ctx);
+const ctxPct = Number.isFinite(ctxUsedPct) ? ctxUsedPct : 0;
 
 // 额度条：上面是用量，下面是剩余时间。徽章是转速表：颜色表示现在烧得多快
-const bars = {}; // key -> { top, bottom }
+const bars = {}; // key -> { used, rem, speed }
 const rl = d.rate_limits;
 if (rl && typeof rl === 'object') {
   for (const [key, v, windowSec] of [['h5', rl.five_hour, 5 * 3600], ['d7', rl.seven_day, 7 * 86400]]) {
@@ -55,10 +55,7 @@ if (rl && typeof rl === 'object') {
     // 重置时间已过：窗口还没重新开始，传入的用量是上个窗口的旧值，按 0 处理；时间条画满
     const expired = remTimePct == null && v.resets_at != null;
     const speed = expired ? 0 : burnSpeed(key, usedPct, remTimePct, windowSec);
-    bars[key] = {
-      top: badge(key, tachColor(speed)) + usageBar(expired ? 0 : usedPct, BARS[key]),
-      bottom: BADGE_PAD + timeBar(remTimePct ?? 100, BARS[key]),
-    };
+    bars[key] = { used: expired ? 0 : usedPct, rem: remTimePct ?? 100, speed };
   }
 }
 
@@ -140,20 +137,25 @@ function projectRow(width) {
   return items.map(([icon, text, style, state], i) => chip(icon, PROJ_RGB, [[style, cut(text, len[i])], ...state])).join(LINK);
 }
 
-// 第一行：模型━━缓存、上下文、5H、7D 四个单位，在终端宽度内均匀分布。
+// 第一行：模型━━缓存、上下文、5H、7D 四个单位。模型单位的宽度是固定的，三个条平分剩下的空间，
+// 单位之间只留一个小间隔；条的宽度取整之后的零头由 spread 均分到间隔里，所以最右的单位始终贴着右边缘。
 // 第二行：左边是连着模型图标的竖线，右边是 5H / 7D 的时间线，各自在自己的用量条正下方。
-// 终端放不下时依次收起 7D、缓存方块、5H；条的宽度不变，所以分段和精度始终正确。
+// 终端放不下时（条已经缩到最小宽度）依次收起 7D、缓存方块、5H。
+const GAP = 3;
 function compose(o) {
-  const units = [o.cache && cacheSeg ? `${modelUnit}${LINK}${cacheSeg}` : modelUnit, ctxUnit];
+  const head = o.cache && cacheSeg ? `${modelUnit}${LINK}${cacheSeg}` : modelUnit;
   const shown = o.bars.filter((k) => bars[k]);
-  for (const k of shown) units.push(bars[k].top);
+  const n = 1 + shown.length;
+  const B = stretchBars(cols > 0 ? Math.floor((cols - visualWidth(head) - n * GAP) / n) - visualWidth(badge('ctx')) : 0);
+  const units = [head, badge('ctx') + usageBar(ctxPct, B.ctx)];
+  for (const k of shown) units.push(badge(k, tachColor(bars[k].speed)) + usageBar(bars[k].used, B[k]));
   const { line, at, width } = spread(units, cols > 0 ? cols : 0);
   // 行首先放一个复位码：Claude Code 会去掉每行开头的空格，那样时间线就会整体左移；有了它开头的空格才留得住
   let line2 = `${R} ${C_SEP}│${R}`, x = 2;
   shown.forEach((k, i) => {
-    const start = at[2 + i];
-    line2 += ' '.repeat(start - x) + bars[k].bottom;
-    x = start + visualWidth(bars[k].bottom);
+    const start = at[2 + i], bottom = BADGE_PAD + timeBar(bars[k].rem, B[k]);
+    line2 += ' '.repeat(start - x) + bottom;
+    x = start + visualWidth(bottom);
   });
   return { line, line2, width, at };
 }

@@ -59,23 +59,32 @@ const width = (line) => [...line.replace(/\x1b\[[0-9;]*m/g, '')].length;
 const text = (out) => out.replace(/\x1b\[[0-9;]*m/g, '');
 const B = { ctx: '', h5: '', d7: '', tmp: '' };
 
-test('第一行铺满终端宽度；时间线在各自的用量条正下方', () => {
+test('第一行铺满终端宽度：三个条平分模型单位之外的空间；时间线在各自的用量条正下方', () => {
   for (const columns of [80, 100, 137, 200]) {
     const [l1, l2] = text(run(base(), { columns })).split('\n');
-    assert.equal(width(l1), columns - MARGIN);   // 留出左右的留白，否则行尾会被截成省略号
-    assert.equal(width(l2), columns - MARGIN);
+    const total = columns - MARGIN;                // 留出左右的留白，否则行尾会被截成省略号
+    assert.equal(width(l1), total);
+    assert.equal(width(l2), total);
     assert.ok(l1.startsWith('\ue11c\ue11d\ue11e Fable 5.2·M ━━')); // 装了字体：3 格宽的 Claude logo
-    assert.equal([...l1].indexOf(B.d7), columns - MARGIN - 15); // 7D 贴着可用宽度的右边
     const a = [...l1], b = [...l2];
-    for (const [key, w] of [['h5', 15], ['d7', 14]]) {
-      const col = a.indexOf(B[key]);
-      assert.equal(b[col], ' ');            // 徽章下面是空的
-      assert.notEqual(b[col + w], ' ');     // 时间线的右端和用量条的右端对齐
-      assert.equal(b[col + w + 1] ?? ' ', ' ');
-    }
-    assert.equal(b.slice(0, a.indexOf(B.h5) + 1).join('').trim(), '│'); // 时间线左边只有连着模型图标的竖线
+    const col = { ctx: a.indexOf(B.ctx), h5: a.indexOf(B.h5), d7: a.indexOf(B.d7) };
+    // 条的宽度从时间线读出来：时间线的右端和用量条的右端对齐
+    const end = (from, to) => { let i = to; while (i > from && (b[i] ?? ' ') === ' ') i--; return i; };
+    const w5 = end(col.h5, col.d7 - 1) - col.h5, w7 = end(col.d7, total - 1) - col.d7;
+    assert.equal(col.d7 + w7, total - 1);          // 7D 贴着可用宽度的右边
+    assert.equal(w5 % 5, 0);                       // 5H 分 5 段，每段是整数格
+    assert.equal(w7 % 7, 0);                       // 7D 分 7 段
+    assert.ok(w5 >= 15 && w7 >= 14);
+    for (const key of ['h5', 'd7']) assert.equal(b[col[key]], ' '); // 徽章下面是空的
+    // 间隔很小：多出来的宽度都给了条
+    const gaps = [col.ctx - a.indexOf(B.tmp) - 3, col.d7 - (col.h5 + w5 + 1)];
+    for (const g of gaps) assert.ok(g >= 3 && g <= 10, `columns=${columns} 间隔 ${g}`);
+    assert.equal(b.slice(0, col.h5 + 1).join('').trim(), '│'); // 时间线左边只有连着模型图标的竖线
     assert.equal(b[1], '│');
   }
+  // 窗口越宽条越长
+  const wide = [...text(run(base(), { columns: 200 })).split('\n')[0]], narrow = [...text(run(base(), { columns: 100 })).split('\n')[0]];
+  assert.ok(wide.indexOf(B.h5) - wide.indexOf(B.ctx) > narrow.indexOf(B.h5) - narrow.indexOf(B.ctx) + 20);
 });
 
 test('第二行以复位码开头：否则 Claude Code 会去掉开头的空格，时间线就漂到左边去了', () => {
