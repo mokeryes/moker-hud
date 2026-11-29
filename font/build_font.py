@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""生成 Moker HUD 字体：状态栏用的 11 个自定义字符。
+"""生成 Moker HUD 字体：状态栏用的 12 个自定义字符。
 
 用法：
     uv run --with fonttools python3 font/build_font.py [--base 终端主字体.ttf]
@@ -7,7 +7,7 @@
 字符表（一个字符格横向 8 等分、纵向 8 等分）：
     U+E110        时间线线身：上 1/8 高，整格宽
     U+E111–E117   时间线端点：上 1/8 高，右起 n/8 宽（n = 1..7）
-    U+E118–E11A   标签徽章 CTX / 5H / 7D：整格高的实心色块，字母竖排、镂空
+    U+E118–E11B   标签徽章 CTX / 5H / 7D / TMP：整格高的实心色块，字母竖排、镂空
 
 徽章里的字母轮廓来自 font/letters.json（取自 Maple Mono ExtraBold，OFL 1.1，见 extract_letters.py），
 所以生成的字体按 OFL 1.1 授权，见 font/OFL.txt。
@@ -30,7 +30,7 @@ from fontTools.ttLib import TTFont
 DEFAULT = dict(upm=1000, ascent=1020, descent=-300, line_gap=0, advance=600, x_height=550, cap_height=730)
 
 TIME_BASE = 0xE110
-BADGES = {0xE118: "CTX", 0xE119: "5H", 0xE11A: "7D"}
+BADGES = {0xE118: "CTX", 0xE119: "5H", 0xE11A: "7D", 0xE11B: "TMP"}
 
 LETTERS = json.loads(Path(__file__).with_name("letters.json").read_text(encoding="utf8"))
 
@@ -133,10 +133,10 @@ def build(m, out):
     fb.setupNameTable({
         "familyName": "Moker HUD",
         "styleName": "Regular",
-        "uniqueFontIdentifier": "MokerHUD-Regular;1.1",
+        "uniqueFontIdentifier": "MokerHUD-Regular;1.2",
         "fullName": "Moker HUD Regular",
         "psName": "MokerHUD-Regular",
-        "version": "Version 1.1",
+        "version": "Version 1.2",
         "copyright": "Copyright 2026 mokeryes. Badge letterforms derived from Maple Mono, " + LETTERS["source"]["copyright"],
         "licenseDescription": "This Font Software is licensed under the SIL Open Font License, Version 1.1.",
         "licenseInfoURL": "https://openfontlicense.org",

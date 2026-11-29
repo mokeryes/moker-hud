@@ -4,7 +4,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import {
   BADGE_PAD, BARS, BOLD, C_AHEAD, C_BEHIND, C_DIM, C_DIRTY, C_GIT,
-  C_MODEL_TEXT, C_PROJ, C_SEP, C_SESSION, C_WT, R, badge, fmtTokens,
+  C_MODEL_TEXT, C_PROJ, C_SEP, C_SESSION, C_WT, R, badge, cacheSquare, fmtTokens,
   fmtUSD, getGit, getRemainingTimePct, parseModelAndVendor, readTranscriptStats, rule, timeBar, truncate,
   usageBar, visualWidth,
 } from '../lib/core.mjs';
@@ -56,6 +56,9 @@ const usedTokens = cu.input_tokens != null
   ? (cu.input_tokens || 0) + (cu.cache_creation_input_tokens || 0) + (cu.cache_read_input_tokens || 0)
   : null;
 if (ctxUsedPct == null && usedTokens != null && size > 0) ctxUsedPct = (usedTokens / size) * 100;
+// 提示缓存的热度方块，放在上下文条前面
+const cache = cacheSquare(d.prompt_cache);
+if (cache) row1.push(cache);
 row1.push(badge('ctx') + usageBar(Number.isFinite(ctxUsedPct) ? ctxUsedPct : 0, BARS.ctx));
 
 const dir = d.workspace?.current_dir || d.cwd;

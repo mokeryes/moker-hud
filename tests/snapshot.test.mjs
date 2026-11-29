@@ -24,6 +24,7 @@ function run(input, { font = true, columns = 100 } = {}) {
 const base = (over = {}) => ({
   session_name: 'hud-dev', model: { display_name: 'Fable 5.2' }, effort: { level: 'medium' },
   workspace: { current_dir: project }, context_window: { used_percentage: 37 }, cost: { total_cost_usd: 1.234 },
+  prompt_cache: { ttl: '1h', expires_at: nowSec + 1800 },
   rate_limits: {
     five_hour: { used_percentage: 42, resets_at: nowSec + 9000 },
     seven_day: { used_percentage: 30, resets_at: nowSec + 362880 },
@@ -34,9 +35,9 @@ const cases = {
   normal: [base()],
   'no-font': [base(), { font: false }],
   fresh: [base({ context_window: { used_percentage: 0 }, cost: {}, rate_limits: { five_hour: { used_percentage: 0, resets_at: nowSec + 18000 }, seven_day: { used_percentage: 0, resets_at: nowSec + 604800 } } })],
-  full: [base({ context_window: { used_percentage: 100 }, rate_limits: { five_hour: { used_percentage: 100, resets_at: nowSec + 600 }, seven_day: { used_percentage: 99, resets_at: nowSec + 3600 } } })],
-  expired: [base({ rate_limits: { five_hour: { used_percentage: 80, resets_at: nowSec - 60 }, seven_day: { used_percentage: 30, resets_at: nowSec + 362880 } } })],
-  'no-limits': [base({ rate_limits: undefined, session_name: undefined })],
+  full: [base({ prompt_cache: { ttl: '1h', expires_at: nowSec + 120 }, context_window: { used_percentage: 100 }, rate_limits: { five_hour: { used_percentage: 100, resets_at: nowSec + 600 }, seven_day: { used_percentage: 99, resets_at: nowSec + 3600 } } })],
+  expired: [base({ prompt_cache: { ttl: '1h', expires_at: nowSec - 5 }, rate_limits: { five_hour: { used_percentage: 80, resets_at: nowSec - 60 }, seven_day: { used_percentage: 30, resets_at: nowSec + 362880 } } })],
+  'no-limits': [base({ rate_limits: undefined, session_name: undefined, prompt_cache: undefined })],
 };
 const visible = (s) => s.replaceAll('\x1b', '␛'); // 快照里把转义符换成看得见的字符
 
