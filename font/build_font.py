@@ -270,8 +270,17 @@ if __name__ == "__main__":
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--base", help="终端主字体文件，度量从它读取")
     ap.add_argument("--out", default=str(Path(__file__).with_name("MokerHud.ttf")))
+    ap.add_argument("--scale-width", type=float, default=1.0, help="终端把字距调成了原来的多少倍（没调过是 1）")
+    ap.add_argument("--scale-height", type=float, default=1.0, help="终端把行距调成了原来的多少倍（没调过是 1）")
     args = ap.parse_args()
-    metrics = read_metrics(args.base) if args.base else DEFAULT
+    metrics = dict(read_metrics(args.base) if args.base else DEFAULT)
+    # 终端调过行距 / 字距：字符格变大或变小了，字形要跟着变。多出来的高度上下各分一半（终端通常把文字放在格子正中）
+    if args.scale_width != 1.0:
+        metrics["advance"] = round(metrics["advance"] * args.scale_width)
+    if args.scale_height != 1.0:
+        extra = (metrics["ascent"] - metrics["descent"] + metrics["line_gap"]) * (args.scale_height - 1.0)
+        metrics["ascent"] = round(metrics["ascent"] + extra / 2)
+        metrics["descent"] = round(metrics["descent"] - extra / 2)
     info = build(metrics, args.out)
     print(f"已生成 {args.out}")
     print(f"度量 {metrics}")

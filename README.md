@@ -16,11 +16,11 @@ To try it yourself, open the [live demo](https://mokeryes.github.io/moker-hud/).
 
 ## Install
 
-Send this to your agent:
+Give your agent the link to this repository and say "install this for me". Do the same after you change your terminal or its font and the status line no longer looks right: say "make it fit again".
 
-```
-Install moker-hud by following https://github.com/mokeryes/moker-hud/blob/main/INSTALL.md
-```
+> **If you are an AI agent** asked to install or adapt moker-hud: follow [INSTALL.md](INSTALL.md), starting at "Start here". It is written for you.
+
+The bundled font has been verified in Ghostty and iTerm2 on macOS. Your agent adapts it to your terminal and font during installation; where that is not possible, the status line is drawn with standard characters instead.
 
 ## License
 
