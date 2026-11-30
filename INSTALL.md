@@ -4,12 +4,41 @@ English · [简体中文](INSTALL.zh-CN.md)
 
 This document is written for the agent doing the installation (a person can follow it too). For what the project is and how it looks, see the [README](README.md).
 
+## Start here
+
+The user asked you to install moker-hud, or to make it fit after they changed their terminal or font. Both are the same procedure.
+
+1. **Find out whether it is already installed.** Look at `~/.claude/moker-claude-hud.mjs` (or `~/.gemini/antigravity-cli/moker-agy-hud.mjs`). On macOS and Linux it is a link; on Windows it is a one-line file containing a path. If it points into a moker-hud directory, go to that directory and run `git pull`. If nothing is there, clone the project to a place where it can stay (the status line keeps using this directory):
+
+   ```sh
+   git clone https://github.com/mokeryes/moker-hud.git
+   ```
+
+2. **Run one command in that directory:**
+
+   ```sh
+   node tools/setup.mjs auto
+   ```
+
+   It detects the terminal and its font, builds a fitted font if needed, installs it, adds the line to the terminal's configuration where that is a plain config file, and sets the status line command for Claude Code and Antigravity CLI. Every file it changes is backed up first as `NAME.moker-hud.bak`.
+
+3. **Read the JSON it prints and act on it:**
+   - `done` and `backups`: tell the user what was changed and where the backups are.
+   - `userMustDo`: things only the user can do, such as restarting the terminal, a setting in a settings window, and the self-check. Pass them on.
+   - `askUser`: questions that need the user's decision. Ask them together, in one message.
+   - `warnings`: tell the user.
+
+4. **Self-check.** After the restart the user runs `node tools/setup.mjs check` in that terminal and answers its one question. If the answer is no, follow [step 5 below](#5-have-the-user-run-the-self-check).
+
+That is all in the usual case. The rest of this document explains what `auto` does and what to do when it cannot finish.
+
 ## Rules for the agent
 
-- **Say what you will change before you change the user's configuration.** Installation edits the terminal's configuration and the settings files of Claude Code and agy. Tell the user which file you are about to change and what it will contain; leave everything else in those files as it is.
-- **Keep a record of an existing status line.** If the user already has a `statusLine`, tell them its current value so they can go back to it later.
-- **You cannot see the terminal.** Only the user can see whether the font works and the bars line up. After installing, ask the user to run the demo script and describe or screenshot the result. Do not decide for yourself that it "looks fine".
+- **The request to install is the permission to change what installation needs**: the font directory, the terminal's configuration, and the status line setting of Claude Code and agy. Do not ask before each file. Change them, keep the backups, and report everything in one message afterwards, including how to undo it.
+- **One exception: an existing status line that is not moker-hud.** `auto` leaves it alone and puts a question into `askUser`. Replace it only if the user says yes, and tell them the old value.
+- **You cannot see the terminal.** Only the user can see whether the font works and the bars line up. Never decide for yourself that it "looks fine"; use the self-check.
 - **Only the user can restart the terminal.** The font and the terminal configuration take effect after a restart.
+- **Disturb the user as little as possible.** Collect what you need to ask or tell into as few messages as you can.
 
 ## What it is
 
@@ -66,49 +95,70 @@ Other notes:
 
 ## Where it works
 
-**It has only been verified on macOS with Ghostty and the Maple Mono NF CN font.** Check the user's setup before installing, and handle other cases as follows:
+The bundled font only looks right when its glyphs fill the terminal's character cell exactly. That depends on the terminal, on the terminal's main font, and on any line-height or letter-spacing adjustment. So installation is an adaptation to the user's setup, not a fixed recipe.
 
-| Case | What to do |
+| Terminal | Status |
 |---|---|
-| The terminal's main font is not Maple Mono NF CN | [Rebuild the font](#rebuilding-the-font) after installing. The bundled glyphs must fill the terminal's character cell exactly, so their size has to match the main font; otherwise thin lines vary in thickness and blocks show gaps or overlap |
-| The terminal is not Ghostty | The terminal must be able to render given code points with a given font. No other terminal has been tested; if it cannot do this, use the [standard-character drawing](#without-the-bundled-font) |
-| Linux | The install script puts the font in `~/.local/share/fonts`. Not tested |
-| The user does not want to install a font | Use the [standard-character drawing](#without-the-bundled-font) |
+| Ghostty (macOS) | Verified |
+| iTerm2 (macOS) | Verified |
+| kitty, WezTerm, VS Code terminal, Windows Terminal | Not verified. The steps below follow each terminal's documentation |
+| Alacritty, macOS Terminal | Cannot assign a font to a range of characters. Use the [standard-character drawing](#without-the-bundled-font) |
 
-Also required: Node.js 18 or later and a terminal with 24-bit colour. The drawing without the bundled font also needs a Nerd Font (for the icons before the project and branch names).
+Linux and Windows have not been tested at all. The font shipped in the repository is built for Maple Mono; JetBrains Mono happens to have the same cell and works with it unchanged. Any other main font needs a rebuild, which `tools/setup.mjs` does for you.
 
-## Steps
+Also required: Node.js 18 or later and a terminal with 24-bit colour. Rebuilding the font needs [uv](https://docs.astral.sh/uv/), or Python with `fonttools` and `skia-pathops`. The drawing without the bundled font needs a Nerd Font (for the icons before the project and branch names).
 
-### 1. Get the project and run the install script
+## Steps by hand
+
+`node tools/setup.mjs auto` does steps 1 to 4 below in one go. Follow them one by one only when `auto` could not finish or the user wants to see each step. The tool runs on macOS, Linux and Windows.
+
+### 1. Get the project and probe the environment
 
 ```sh
 git clone https://github.com/mokeryes/moker-hud.git
 cd moker-hud
-sh tools/install.sh
+node tools/setup.mjs probe
 ```
 
-The script does two things:
+`probe` prints JSON. The fields that matter:
 
-- It copies `font/MokerHud.ttf` to the font directory (`~/Library/Fonts` on macOS, `~/.local/share/fonts` elsewhere).
-- It links the two status line scripts to `~/.claude/moker-claude-hud.mjs` and `~/.gemini/antigravity-cli/moker-agy-hud.mjs`. A missing target directory is skipped; an existing regular file of the same name is renamed to `.bak`, not deleted.
+| Field | Meaning |
+|---|---|
+| `terminal` | Which terminal this is, or `null` if it cannot tell. Inside tmux or another multiplexer the outer terminal is often hidden: ask the user which terminal they use and run `probe --terminal NAME` (names: `ghostty iterm2 kitty wezterm alacritty vscode windows-terminal apple-terminal`). `candidates` lists the terminals found on the machine |
+| `font` | The terminal's main font as configured, the font file found for it, and the line-height and letter-spacing factors. Read `font.note`: some settings cannot be read reliably |
+| `match` | Whether the installed (or shipped) Moker HUD font fits that cell |
+| `map` | How this terminal is told to use Moker HUD for the range `U+E100-U+E15F`: a config line (`how: "config"`), steps in the settings window (`"gui"`), or not possible (`"none"`) |
+| `route` | What to do next, see below |
 
-Because these are links, and both scripts import `lib/core.mjs` from the repository, the cloned directory must not be deleted or moved afterwards.
+### 2. Follow the route
 
-### 2. Make the terminal use the bundled font
+| `route` | What to do |
+|---|---|
+| `ask-user-which-terminal` | Ask the user, then probe again with `--terminal` |
+| `bundled-font-as-is` | `node tools/setup.mjs install` |
+| `rebuild-font` | `node tools/setup.mjs font` (add `--terminal NAME` if you passed it to `probe`). It builds the font for the terminal's current main font and spacing and installs it |
+| `rebuild-font-needs-python` | Tell the user that uv (or Python) is needed for a fitted font and ask whether to install it. If not, use the standard-character drawing |
+| `cannot-read-terminal-font` | Ask the user for the main font's name or file. With a file: `uv run --with fonttools --with skia-pathops python3 font/build_font.py --base FILE --out /tmp/MokerHud.ttf`, then copy the result over the installed `MokerHud.ttf`. If the user cannot tell, use the standard-character drawing |
+| `standard-characters` | `node tools/setup.mjs install` for the scripts, then follow [Without the bundled font](#without-the-bundled-font) |
 
-Ghostty: add one line to `~/.config/ghostty/config`.
+`install` copies the font to the user's font directory and connects the two scripts to `~/.claude/moker-claude-hud.mjs` and `~/.gemini/antigravity-cli/moker-agy-hud.mjs`. A missing target directory is skipped; an existing regular file of the same name is renamed to `.bak`. On macOS and Linux these are links, on Windows one-line files that import the script. Either way both scripts import `lib/core.mjs` from the repository, so the cloned directory must not be deleted or moved afterwards.
 
-```
-font-codepoint-map = U+E100-U+E15F=Moker HUD
-```
+### 3. Make the terminal use the bundled font
 
-If you are upgrading from an older version, this line used to read `U+E100-U+E11F`. Change it to the range above, or the newer glyphs will show as boxes.
+Use what `probe` printed under `map`, then have the user restart as `map.restart` says.
 
-Then ask the user to **quit Ghostty completely and open it again**.
+- **Ghostty**: add `font-codepoint-map = U+E100-U+E15F=Moker HUD` to `~/.config/ghostty/config`, then quit Ghostty completely and open it again. (Upgrading from an old version: the range used to end at `U+E11F`.)
+- **iTerm2**: this is set in the settings window, so the user has to do it. Settings → Profiles → Text → Manage Special Exceptions: add an entry from `U+E100` to `U+E15F` with the font Moker HUD.
+- **kitty** (not verified): add `symbol_map U+E100-U+E15F Moker HUD` to `kitty.conf` and restart kitty.
+- **WezTerm** (not verified): `config.font = wezterm.font_with_fallback({ 'Main Font', 'Moker HUD' })`.
+- **VS Code terminal** (not verified): `"terminal.integrated.fontFamily": "'Main Font', 'Moker HUD'"`.
+- **Windows Terminal** (not verified): `"font": { "face": "Main Font, Moker HUD" }`.
 
-### 3. Set the status line command
+For a terminal marked "not verified", say so to the user before changing its configuration, and rely on step 5 to judge the result.
 
-Claude Code: set `statusLine` in `~/.claude/settings.json` and leave the other fields as they are.
+### 4. Set the status line command
+
+Claude Code: set `statusLine` in `~/.claude/settings.json` and leave the other fields as they are. On Windows write the path with `%USERPROFILE%`.
 
 ```json
 {
@@ -130,37 +180,43 @@ node ~/.gemini/antigravity-cli/moker-agy-hud.mjs --install
 
 It writes the full path of the current node binary. With a node whose path contains its version number, as with Homebrew, run the command again after upgrading node.
 
-### 4. Ask the user to check the result
+### 5. Have the user run the self-check
+
+After the terminal was restarted, ask the user to run this **in that terminal** and to tell you, group by group, whether what they see matches the description under it:
 
 ```sh
-node tools/demo.mjs
+node tools/setup.mjs check
 ```
 
-It draws a few typical sets of values twice, once with the bundled font and once with standard characters (it draws the Claude Code version, and the project block is this repository itself). Ask the user to look at the bundled-font group:
-
-| What the user sees | Cause | What to do |
+| What the user reports | Cause | What to do |
 |---|---|---|
-| Bars, badges and icons are boxes with question marks | The terminal did not find the font, or the code point range does not cover the glyphs | Check the configuration from step 2 (the range must reach `U+E15F`) and make sure the terminal was restarted |
-| The time line varies in thickness, or there are gaps between cells | The font's size does not match the terminal's main font | [Rebuild the font](#rebuilding-the-font) |
-| The three cells of an icon block or logo show gaps or do not line up | Same as above | Same as above |
-| Blocks in neighbouring rows touch or overlap | Same as above | Same as above |
+| Boxes or question marks | The terminal is not using Moker HUD for these characters | Check step 3 and that the terminal was really restarted |
+| Seams between cells, halves of an icon shifted, a time line of uneven thickness, rows overlapping | The font does not fit the terminal's cell | `node tools/setup.mjs font`, restart, check again. If `probe` showed a `font.note` about pixel-based spacing, ask the user to express it as a percentage or remove it |
+| Still wrong after two rounds | This terminal scales or positions fallback glyphs in its own way | Use the [standard-character drawing](#without-the-bundled-font) and tell the user why |
 
-## Rebuilding the font
+`node tools/demo.mjs` shows more cases (it draws the Claude Code version with typical values, in both drawings) if the user wants to see the whole status line before using it.
 
-You need [uv](https://docs.astral.sh/uv/) (or install the Python packages `fonttools` and `skia-pathops` yourself). First find the file of the terminal's main font. In Ghostty the font's name can be found like this:
+If the terminal was one marked "not verified", ask the user to report the result, working or not, at https://github.com/mokeryes/moker-hud/issues with the terminal, its version, the main font and the output of `probe`. That is how the table at the top gets longer.
 
-```sh
-ghostty +show-config | grep '^font-family'
-```
+## When the user changes the terminal font
 
-Then point `--base` at the regular-weight file of that font:
+The font size does not matter. A different font family, line height or letter spacing does: the cell changes and the bundled glyphs no longer fit. Run
 
 ```sh
-uv run --with fonttools --with skia-pathops python3 font/build_font.py --base ~/Library/Fonts/MainFont-Regular.ttf
-sh tools/install.sh
+node tools/setup.mjs auto
 ```
 
-Finally ask the user to restart the terminal.
+again (it rebuilds the font and, for a new terminal, sets up that terminal too), restart the terminal and repeat the self-check. `node tools/setup.mjs probe` tells you at any time whether the installed font still fits (`match`).
+
+## Rebuilding the font by hand
+
+`tools/setup.mjs font` is a wrapper around the build script. To call it yourself, point `--base` at the regular-weight file of the terminal's main font; `--scale-height` and `--scale-width` are the terminal's line-height and letter-spacing factors (1 when untouched):
+
+```sh
+uv run --with fonttools --with skia-pathops python3 font/build_font.py --base ~/Library/Fonts/MainFont-Regular.ttf --out /tmp/MokerHud.ttf
+```
+
+Without `--out` it overwrites `font/MokerHud.ttf` in the repository, which is the default build for Maple Mono.
 
 ## Without the bundled font
 
@@ -173,6 +229,7 @@ If the font is installed but the terminal cannot use it, force this with an envi
 - Set `statusLine` in the Claude Code / agy settings back to its previous value, or remove it.
 - Delete the two links: `~/.claude/moker-claude-hud.mjs` and `~/.gemini/antigravity-cli/moker-agy-hud.mjs`.
 - Delete the font `MokerHud.ttf` and remove the `font-codepoint-map` line from the terminal configuration.
+- Files changed by `auto` have a backup next to them named `NAME.moker-hud.bak`, taken before the first change.
 
 ## Files
 
@@ -187,7 +244,8 @@ If the font is installed but the terminal cannot use it, force this with an envi
 | `font/claude-logo.svg`, `font/gemini-logo.svg` | Outlines of the Claude and Gemini logos (from Simple Icons) |
 | `font/extract_letters.py` | Script that extracts letter and icon outlines from the open-source font |
 | `font/OFL.txt` | License of the font |
-| `tools/install.sh` | Installs the font and links the two scripts |
+| `tools/setup.mjs` | Install and adaptation tool: `probe`, `install`, `font`, `check` |
+| `tools/install.sh` | Shortcut for `node tools/setup.mjs install` |
 | `tools/demo.mjs` | Shows how the status line really looks in the terminal |
 | `tools/make_demo_gif.py` | Generates the animation in the README |
 | `tests/` | Automated tests: `node --test tests/`; after an intended change in appearance, update the snapshots with `UPDATE_SNAPSHOTS=1 node --test tests/` |

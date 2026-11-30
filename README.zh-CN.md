@@ -16,11 +16,11 @@ Claude Code 和 Antigravity CLI 的状态栏：用量和重置时间一眼看清
 
 ## 安装
 
-把这句话发给你的 agent：
+把这个仓库的链接发给你的 agent，说一句“帮我安装”。以后换了终端或终端的字体、状态栏显示不对了，也是同样的做法：说一句“帮我重新适配”。
 
-```
-按照 https://github.com/mokeryes/moker-hud/blob/main/INSTALL.zh-CN.md 安装 moker-hud
-```
+> **如果你是被要求安装或适配 moker-hud 的 AI agent**：按 [INSTALL.zh-CN.md](INSTALL.zh-CN.md) 做，从“从这里开始”读起。那份文档是写给你的。
+
+自带字体的效果在 macOS 的 Ghostty 和 iTerm2 上验证过。安装时 agent 会按你的终端和字体做适配；做不到的环境改用标准字符画法。
 
 ## 许可证
 

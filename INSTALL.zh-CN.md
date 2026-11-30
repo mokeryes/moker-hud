@@ -4,12 +4,41 @@
 
 这份文档写给负责安装的 agent（人照着做也可以）。项目介绍和效果演示见 [README](README.zh-CN.md)。
 
+## 从这里开始
+
+用户让你安装 moker-hud，或者在换了终端、换了字体之后让它重新对上。这两件事是同一套做法。
+
+1. **先看是不是已经装过。** 看 `~/.claude/moker-claude-hud.mjs`（或 `~/.gemini/antigravity-cli/moker-agy-hud.mjs`）。macOS 和 Linux 上它是一个链接，Windows 上是一个只有一行、里面写着路径的文件。如果它指向某个 moker-hud 目录，进到那个目录运行 `git pull`。如果没有，把项目克隆到一个可以长期放着的位置（状态栏之后一直要用这个目录）：
+
+   ```sh
+   git clone https://github.com/mokeryes/moker-hud.git
+   ```
+
+2. **在那个目录里运行一条命令：**
+
+   ```sh
+   node tools/setup.mjs auto
+   ```
+
+   它会认出终端和终端的字体，需要的话生成一份合适的字体并安装；终端的配置是普通文本文件时，把那一行加进去；再把 Claude Code 和 Antigravity CLI 的状态栏命令设好。它改的每个文件都会先备份成 `原文件名.moker-hud.bak`。
+
+3. **读它输出的 JSON，照着办：**
+   - `done` 和 `backups`：告诉用户改了什么、备份在哪。
+   - `userMustDo`：只有用户能做的事，比如重启终端、在设置窗口里点的设置、自检。转告用户。
+   - `askUser`：需要用户拿主意的问题。合在一条消息里问。
+   - `warnings`：告诉用户。
+
+4. **自检。** 重启之后，用户在那个终端里运行 `node tools/setup.mjs check`，回答它最后的一个问题。回答“否”的话，按[下面的第 5 步](#5-请用户做自检)处理。
+
+通常到这里就结束了。这份文档后面的内容，是解释 `auto` 做了什么，以及它做不完时该怎么办。
+
 ## 给 agent 的约定
 
-- **改用户的配置前先说明。** 安装会改动终端配置和 Claude Code / agy 的设置文件。改之前告诉用户要改哪个文件、改成什么；文件里已有的其他内容原样保留。
-- **已有的状态栏设置先留底。** 如果用户已经配置了 `statusLine`，把原来的值告诉用户，方便以后换回去。
-- **你看不到终端画面。** 字体是否生效、条是否对齐，只有用户能看到。装完后请用户运行演示脚本并描述或截图，不要自己判断"显示正常"。
+- **用户说了“安装”，就是同意修改安装所需的那几处**：字体目录、终端的配置、Claude Code 和 agy 的状态栏设置。不要每改一个文件问一次。直接改，留好备份，改完在一条消息里把改了什么、怎么恢复都说清楚。
+- **只有一种情况例外：用户已经设置了别的状态栏。** `auto` 不会动它，而是在 `askUser` 里放一个问题。用户同意了才替换，并把原来的值告诉用户。
+- **你看不到终端画面。** 字体是否生效、条是否对齐，只有用户能看到。不要自己判断“显示正常”，用自检来确认。
 - **重启终端只能由用户来做。** 字体和终端配置都要重启终端后才生效。
+- **尽量少打扰用户。** 要问的、要说的，尽量合并成最少的几条消息。
 
 ## 这是什么
 
@@ -66,49 +95,70 @@ Claude Code 和 Antigravity CLI（agy）的状态栏。两个版本共用同一�
 
 ## 适用范围
 
-**只在 macOS + Ghostty + Maple Mono NF CN 字体这一种环境下实际验证过。** 安装前先确认用户的环境，其他情况按下面处理：
+自带字体里的字符要正好铺满终端的字符格才好看。这取决于终端、终端的主字体，以及有没有调过行距和字距。所以安装是针对用户环境的一次适配，不是一套固定的步骤。
 
-| 情况 | 处理 |
+| 终端 | 状态 |
 |---|---|
-| 终端主字体不是 Maple Mono NF CN | 安装后[重新生成字体](#重新生成字体)。自带字体里的字符要正好铺满终端的字符格，尺寸必须和主字体一致，否则细线粗细不匀、色块之间有缝或互相重叠 |
-| 终端不是 Ghostty | 需要终端支持"把指定的字符编号交给指定字体显示"。没有测试过其他终端；如果做不到，用[标准字符画法](#不用自带字体) |
-| Linux | 安装脚本会把字体装到 `~/.local/share/fonts`，没有测试过 |
-| 用户不想装字体 | 用[标准字符画法](#不用自带字体) |
+| Ghostty（macOS） | 已验证 |
+| iTerm2（macOS） | 已验证 |
+| kitty、WezTerm、VS Code 终端、Windows Terminal | 未验证。下面的做法是按各终端的文档写的 |
+| Alacritty、macOS 自带的终端 | 不能给某一段字符指定字体，用[标准字符画法](#不用自带字体) |
 
-还需要：Node.js 18 以上；支持 24 位真彩色的终端。不用自带字体的画法还需要一个 Nerd Font（项目名、分支前的图标）。
+Linux 和 Windows 完全没有测试过。仓库里自带的字体是按 Maple Mono 做的；JetBrains Mono 的字符格碰巧和它一样，可以直接用。其他主字体需要重新生成，`tools/setup.mjs` 会代劳。
 
-## 安装步骤
+还需要：Node.js 18 以上；支持 24 位真彩色的终端。重新生成字体需要 [uv](https://docs.astral.sh/uv/)，或者装了 `fonttools` 和 `skia-pathops` 的 Python。不用自带字体的画法需要一个 Nerd Font（项目名、分支前的图标）。
 
-### 1. 取得项目并运行安装脚本
+## 手动的步骤
+
+`node tools/setup.mjs auto` 一次做完下面的第 1 到第 4 步。只有在 `auto` 做不完、或者用户想一步步看的时候，才照下面逐步来。这个工具在 macOS、Linux、Windows 上都能运行。
+
+### 1. 取得项目并探测环境
 
 ```sh
 git clone https://github.com/mokeryes/moker-hud.git
 cd moker-hud
-sh tools/install.sh
+node tools/setup.mjs probe
 ```
 
-脚本做两件事：
+`probe` 输出一段 JSON，要看的字段：
 
-- 把 `font/MokerHud.ttf` 复制到字体目录（macOS 是 `~/Library/Fonts`，其他系统是 `~/.local/share/fonts`）。
-- 把两份状态栏脚本链接到 `~/.claude/moker-claude-hud.mjs` 和 `~/.gemini/antigravity-cli/moker-agy-hud.mjs`。目标目录不存在就跳过；已有的同名普通文件会改名为 `.bak`，不会被删除。
+| 字段 | 含义 |
+|---|---|
+| `terminal` | 当前是哪个终端，认不出来是 `null`。在 tmux 这类复用器里，外层的终端经常认不出来：问用户用的是哪个终端，再运行 `probe --terminal 名称`（名称：`ghostty iterm2 kitty wezterm alacritty vscode windows-terminal apple-terminal`）。`candidates` 是这台机器上找到的终端 |
+| `font` | 终端配置的主字体、找到的字体文件、行距和字距的倍数。注意看 `font.note`：有些设置读不准 |
+| `match` | 已安装的（或仓库自带的）Moker HUD 字体和这个字符格是否对得上 |
+| `map` | 这个终端怎样把 `U+E100-U+E15F` 这段字符交给 Moker HUD：加一行配置（`how: "config"`）、在设置窗口里操作（`"gui"`），或者做不到（`"none"`） |
+| `route` | 下一步走哪条路，见下表 |
 
-因为是链接，而且两份状态栏脚本都要引用仓库里的 `lib/core.mjs`，克隆下来的目录之后不能删除或移动。
+### 2. 按 route 走
 
-### 2. 让终端使用自带字体
+| `route` | 做法 |
+|---|---|
+| `ask-user-which-terminal` | 问用户，然后带上 `--terminal` 重新探测 |
+| `bundled-font-as-is` | `node tools/setup.mjs install` |
+| `rebuild-font` | `node tools/setup.mjs font`（探测时用了 `--terminal` 的话这里也带上）。它按终端现在的主字体和行距生成字体并安装 |
+| `rebuild-font-needs-python` | 告诉用户生成合适的字体需要 uv（或 Python），问是否安装。不装就用标准字符画法 |
+| `cannot-read-terminal-font` | 问用户主字体的名称或文件。有文件的话：`uv run --with fonttools --with skia-pathops python3 font/build_font.py --base 文件 --out /tmp/MokerHud.ttf`，把生成的文件覆盖到已安装的 `MokerHud.ttf`。用户也说不清的话，用标准字符画法 |
+| `standard-characters` | `node tools/setup.mjs install` 接好脚本，然后按[不用自带字体](#不用自带字体)处理 |
 
-Ghostty：在 `~/.config/ghostty/config` 里加一行。
+`install` 把字体复制到用户的字体目录，并把两份状态栏脚本接到 `~/.claude/moker-claude-hud.mjs` 和 `~/.gemini/antigravity-cli/moker-agy-hud.mjs`。目标目录不存在就跳过；已有的同名普通文件会改名为 `.bak`。macOS 和 Linux 上是链接，Windows 上是只有一行的转接文件。两种情况下脚本都要引用仓库里的 `lib/core.mjs`，所以克隆下来的目录之后不能删除或移动。
 
-```
-font-codepoint-map = U+E100-U+E15F=Moker HUD
-```
+### 3. 让终端使用自带字体
 
-从旧版本升级的话，这一行原来写的是 `U+E100-U+E11F`，要改成上面的范围，否则新增的字符会显示成方框。
+按 `probe` 输出的 `map` 来做，然后请用户按 `map.restart` 重启。
 
-然后请用户**完全退出并重开 Ghostty**。
+- **Ghostty**：在 `~/.config/ghostty/config` 里加一行 `font-codepoint-map = U+E100-U+E15F=Moker HUD`，然后完全退出并重开 Ghostty。（从旧版本升级：这个范围原来到 `U+E11F` 为止。）
+- **iTerm2**：要在设置窗口里操作，只能由用户来做。设置 → 配置文件 → 文本 → 管理特殊例外：加一条，起始 `U+E100`，结束 `U+E15F`，字体选 Moker HUD。
+- **kitty**（未验证）：在 `kitty.conf` 里加 `symbol_map U+E100-U+E15F Moker HUD`，重启 kitty。
+- **WezTerm**（未验证）：`config.font = wezterm.font_with_fallback({ '主字体', 'Moker HUD' })`。
+- **VS Code 终端**（未验证）：`"terminal.integrated.fontFamily": "'主字体', 'Moker HUD'"`。
+- **Windows Terminal**（未验证）：`"font": { "face": "主字体, Moker HUD" }`。
 
-### 3. 设置状态栏命令
+标着“未验证”的终端，改配置之前要先告诉用户这一点，效果以第 5 步的自检为准。
 
-Claude Code：在 `~/.claude/settings.json` 里设置 `statusLine`，其他字段保持不变。
+### 4. 设置状态栏命令
+
+Claude Code：在 `~/.claude/settings.json` 里设置 `statusLine`，其他字段保持不变。Windows 上路径用 `%USERPROFILE%` 写。
 
 ```json
 {
@@ -130,37 +180,43 @@ node ~/.gemini/antigravity-cli/moker-agy-hud.mjs --install
 
 它写入的是当前 node 的完整路径。用 Homebrew 这类带版本号路径的 node 时，升级 node 后需要重新运行一次。
 
-### 4. 请用户检查效果
+### 5. 请用户做自检
+
+终端重启之后，请用户**在那个终端里**运行下面的命令，并逐组告诉你看到的和每组下面的描述是否一致：
 
 ```sh
-node tools/demo.mjs
+node tools/setup.mjs check
 ```
 
-它会用几组典型数值，把"自带字体"和"标准字符"两种画法各画一遍（画的是 Claude Code 版，项目区块用的是这个仓库本身）。请用户看"自带字体"那一组：
-
-| 用户看到的 | 原因 | 处理 |
+| 用户的反馈 | 原因 | 处理 |
 |---|---|---|
-| 条、徽章、图标是方框问号 | 终端没有找到字体，或者字符编号的范围没有覆盖到 | 检查第 2 步的配置（范围要到 `U+E15F`），确认终端已重启 |
-| 时间线粗细不匀，或格子之间有缝 | 字体尺寸和终端主字体不一致 | [重新生成字体](#重新生成字体) |
-| 图标块或 logo 的三格之间有缝、错位 | 同上 | 同上 |
-| 上下两行的色块粘在一起或互相重叠 | 同上 | 同上 |
+| 方框或问号 | 终端没有把这段字符交给 Moker HUD | 检查第 3 步，确认终端真的重启过 |
+| 格子之间有缝、图标的两半错开、时间线粗细不匀、上下两行重叠 | 字体和终端的字符格对不上 | `node tools/setup.mjs font`，重启，再自检。如果 `probe` 的 `font.note` 提到按像素调的行距，请用户改成百分比或者去掉 |
+| 两轮之后还不对 | 这个终端对回退字体有自己的缩放或定位方式 | 改用[标准字符画法](#不用自带字体)，并告诉用户原因 |
 
-## 重新生成字体
+用户想在正式使用前看看整条状态栏的话，`node tools/demo.mjs` 会用几组典型数值把两种画法各画一遍（画的是 Claude Code 版）。
 
-需要 [uv](https://docs.astral.sh/uv/)（或自行安装 Python 的 `fonttools` 和 `skia-pathops`）。先找到终端主字体的文件，Ghostty 可以这样查主字体的名字：
+如果是标着“未验证”的终端，请用户把结果（成功或失败都要）反馈到 https://github.com/mokeryes/moker-hud/issues ，写上终端和版本、主字体，以及 `probe` 的输出。上面那张表就是这样变长的。
 
-```sh
-ghostty +show-config | grep '^font-family'
-```
+## 用户换了终端字体之后
 
-然后把 `--base` 指向那个字体的常规字重文件：
+字号没有影响。换了字体家族、行距或字距就有影响：字符格变了，自带字体就对不上了。重新运行
 
 ```sh
-uv run --with fonttools --with skia-pathops python3 font/build_font.py --base ~/Library/Fonts/主字体-Regular.ttf
-sh tools/install.sh
+node tools/setup.mjs auto
 ```
 
-最后请用户重启终端。
+（它会重新生成字体；换的是终端的话，也会把新终端配置好），然后重启终端，再做一遍自检。随时可以用 `node tools/setup.mjs probe` 看已安装的字体还对不对得上（`match`）。
+
+## 手动重新生成字体
+
+`tools/setup.mjs font` 是对生成脚本的一层包装。自己调用的话，把 `--base` 指向终端主字体的常规字重文件；`--scale-height` 和 `--scale-width` 是终端的行距和字距倍数（没调过是 1）：
+
+```sh
+uv run --with fonttools --with skia-pathops python3 font/build_font.py --base ~/Library/Fonts/主字体-Regular.ttf --out /tmp/MokerHud.ttf
+```
+
+不带 `--out` 会覆盖仓库里的 `font/MokerHud.ttf`，那是按 Maple Mono 做的默认版本。
 
 ## 不用自带字体
 
@@ -173,6 +229,7 @@ sh tools/install.sh
 - 把 Claude Code / agy 设置里的 `statusLine` 改回原来的值或删掉。
 - 删除两个链接：`~/.claude/moker-claude-hud.mjs` 和 `~/.gemini/antigravity-cli/moker-agy-hud.mjs`。
 - 删除字体 `MokerHud.ttf`，去掉终端配置里的 `font-codepoint-map` 那一行。
+- `auto` 改过的文件旁边都有一份第一次改动前的备份，名字是 `原文件名.moker-hud.bak`。
 
 ## 目录
 
@@ -187,7 +244,8 @@ sh tools/install.sh
 | `font/claude-logo.svg`、`font/gemini-logo.svg` | Claude 和 Gemini logo 的轮廓（取自 Simple Icons） |
 | `font/extract_letters.py` | 从开源字体里提取字母和图标轮廓的脚本 |
 | `font/OFL.txt` | 字体部分的许可证 |
-| `tools/install.sh` | 安装字体并链接两份脚本 |
+| `tools/setup.mjs` | 安装与适配工具：`probe`、`install`、`font`、`check` |
+| `tools/install.sh` | 等同于 `node tools/setup.mjs install` |
 | `tools/demo.mjs` | 在终端里检查状态栏的实际显示 |
 | `tools/make_demo_gif.py` | 生成 README 里的动图 |
 | `tests/` | 自动测试：`node --test tests/`；有意改了外观后用 `UPDATE_SNAPSHOTS=1 node --test tests/` 更新快照 |
