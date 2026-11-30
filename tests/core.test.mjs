@@ -10,6 +10,7 @@ import { execFileSync } from 'node:child_process';
 const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'moker-hud-test-'));
 process.env.TMPDIR = tmp;
 process.env.MOKER_HUD_FONT = '1';
+process.env.MOKER_HUD_LANG = 'zh';
 process.env.MOKER_HUD_NOW = String(Date.UTC(2026, 0, 1));
 const core = await import('../lib/core.mjs');
 const { BARS, toEighths, usageBar, timeBar, visualWidth, parseModelAndVendor, getRemainingTimePct,
@@ -283,4 +284,16 @@ test('agy 的计价：按模型 id 前缀取官方标价，表里没有的模型
   assert.equal(agyCost({ ...u, model: 'claude-opus-5-5-high' }), 24.2);
   assert.equal(agyCost({ ...u, model: 'unknown' }), null);
   assert.equal(agyCost(u), null);
+});
+
+test('界面语言：MOKER_HUD_LANG 优先，其次 LANG 等变量；英文的“多久以前”', () => {
+  const ago = (env, sec) => execFileSync(process.execPath, ['--input-type=module', '-e', `import('${new URL('../lib/core.mjs', import.meta.url).href}').then((m) => process.stdout.write(m.fmtAgo(${sec})))`],
+    { encoding: 'utf8', env: { PATH: process.env.PATH, HOME: tmp, TMPDIR: tmp, ...env } });
+  assert.equal(ago({ MOKER_HUD_LANG: 'en' }, 30), 'just now');
+  assert.equal(ago({ MOKER_HUD_LANG: 'en' }, 200), '3m ago');
+  assert.equal(ago({ MOKER_HUD_LANG: 'en' }, 7300), '2h ago');
+  assert.equal(ago({ MOKER_HUD_LANG: 'en' }, 200000), '2d ago');
+  assert.equal(ago({ MOKER_HUD_LANG: 'zh' }, 200), '3 分钟前');
+  assert.equal(ago({ LANG: 'zh_CN.UTF-8' }, 200), '3 分钟前');
+  assert.equal(ago({ MOKER_HUD_LANG: 'en', LANG: 'zh_CN.UTF-8' }, 200), '3m ago'); // 直接指定的优先
 });
