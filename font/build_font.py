@@ -15,8 +15,10 @@
         +8..+11     标签徽章 CTX / 5H / 7D / TMP
         +12..+32    图标块，每个 3 格宽、图标镂空：花费 token 速度 文件夹 分支 会话 worktree
         +33..+37    5 格宽的图标块，分支和 worktree 两个图标并排
+    U+E146–E148   Gemini logo：和 Claude logo 一样大、一样切成三片（agy 版的模型图标）
 
-Claude logo 的轮廓来自 font/claude-logo.svg（取自 Simple Icons，CC0）；logo 本身是 Anthropic 的商标。
+Claude logo 的轮廓来自 font/claude-logo.svg，Gemini logo 的轮廓来自 font/gemini-logo.svg（都取自 Simple Icons，CC0）；
+logo 本身分别是 Anthropic 和 Google 的商标。
 
 徽章里的字母和图标块里的图标，轮廓都来自 font/letters.json（取自 Maple Mono ExtraBold，OFL 1.1，见 extract_letters.py），
 所以生成的字体按 OFL 1.1 授权，见 font/OFL.txt。
@@ -48,7 +50,9 @@ BADGES = {0xE118: "CTX", 0xE119: "5H", 0xE11A: "7D", 0xE11B: "TMP"}
 
 LOGO_BASE = 0xE11C
 LOGO_SIZE = 2.0  # logo 的边长，以字符格的宽度为单位：横跨 3 格，左右各留半格
-LOGO_PATH = re.search(r' d="([^"]+)"', Path(__file__).with_name("claude-logo.svg").read_text(encoding="utf8")).group(1)
+# 模型 logo：[起始码位, SVG 文件]。大小、位置、切法都一样，状态栏里可以互换
+LOGOS = [(LOGO_BASE, "claude-logo.svg"), (0xE146, "gemini-logo.svg")]
+logo_path = lambda name: re.search(r' d="([^"]+)"', Path(__file__).with_name(name).read_text(encoding="utf8")).group(1)
 
 SHORT_BASE = 0xE120
 SHORT_INSET = 1 / 12  # “矮”字形上下各缩进字符格高度的多少
@@ -109,12 +113,12 @@ def badge_glyph(text, adv, bottom, top):
     return pen.glyph(), x0
 
 
-def logo_glyphs(adv, bottom, top):
+def logo_glyphs(path, adv, bottom, top):
     """logo 放在 3 格宽的区域正中，再按字符格切成 3 片。每片都严格在自己的格子之内（见 build 里关于出血的说明）。"""
     size = adv * LOGO_SIZE
     scale = size / 24  # SVG 的画布是 24x24，y 轴向下
     full = pathops.Path()
-    parse_path(LOGO_PATH, TransformPen(full.getPen(), (scale, 0, 0, -scale, adv * 1.5 - size / 2, (top + bottom) / 2 + size / 2)))
+    parse_path(path, TransformPen(full.getPen(), (scale, 0, 0, -scale, adv * 1.5 - size / 2, (top + bottom) / 2 + size / 2)))
     out = []
     for i in range(3):
         cell = pathops.Path()
@@ -196,13 +200,14 @@ def build(m, out):
         metrics[name] = (adv, lsb)
         cmap[cp] = name
 
-    # Claude logo
+    # 模型 logo（Claude、Gemini）
     logo_names = []
-    for i, glyph in enumerate(logo_glyphs(adv, bottom, top)):
-        name = f"uni{LOGO_BASE + i:04X}"
-        glyphs[name] = glyph
-        cmap[LOGO_BASE + i] = name
-        logo_names.append(name)
+    for base, svg in LOGOS:
+        for i, glyph in enumerate(logo_glyphs(logo_path(svg), adv, bottom, top)):
+            name = f"uni{base + i:04X}"
+            glyphs[name] = glyph
+            cmap[base + i] = name
+            logo_names.append(name)
 
     # “矮”字形
     inset = height * SHORT_INSET
@@ -244,7 +249,7 @@ def build(m, out):
         "uniqueFontIdentifier": "MokerHUD-Regular;1.4",
         "fullName": "Moker HUD Regular",
         "psName": "MokerHUD-Regular",
-        "version": "Version 1.4",
+        "version": "Version 1.5",
         "copyright": "Copyright 2026 mokeryes. Badge letterforms derived from Maple Mono, " + LETTERS["source"]["copyright"],
         "licenseDescription": "This Font Software is licensed under the SIL Open Font License, Version 1.1.",
         "licenseInfoURL": "https://openfontlicense.org",

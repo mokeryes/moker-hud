@@ -57,8 +57,8 @@ for (const [name, [input, opts]] of Object.entries(cases)) {
 
 const width = (line) => [...line.replace(/\x1b\[[0-9;]*m/g, '')].length;
 const text = (out) => out.replace(/\x1b\[[0-9;]*m/g, '');
-const B = { ctx: '', h5: '', d7: '', tmp: '' }; // 矮徽章
-const SOLID = '';
+const B = { ctx: '\ue118', h5: '\ue119', d7: '\ue11a', tmp: '\ue11b' }; // 整格高的徽章
+const SOLID = '█';
 const ICON = { cost: '', tokens: '', speed: '', dir: '', branch: '', session: '', worktree: '', both: '' };
 const isTime = (c) => c >= '' && c <= '';
 
@@ -97,7 +97,12 @@ test('模型图标：装了字体是橙色的 Claude logo，没装字体是橙�
 });
 
 test('装了字体：文字后面没有底色（底色是整格高的，会让上下两行粘在一起）；没装字体才用底色', () => {
-  assert.equal(run(base()).includes('\x1b[48;2;'), false);
+  // 例外是用量条：末端那一格要同时显示已用的颜色和背景色，只能用“字符色 + 底色”，所以整条都带底色。
+  // 带底色的格子里只能是空格或左起的块字符
+  const out = run(base());
+  const cells = out.match(/\x1b\[48;2;36;46;62m(?: |\x1b\[38;2;[0-9;]*m[█▏▎▍▌▋▊▉])\x1b\[0m/gu) || [];
+  assert.ok(cells.length > 0);
+  assert.equal(out.split('\x1b[48;2;').length - 1, cells.length);
   assert.equal(run(base(), { font: false }).includes('\x1b[48;2;36;46;62m'), true);
 });
 
