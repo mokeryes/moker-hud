@@ -301,6 +301,22 @@ test('agy 版：Gemini 图标、quota 分桶与 reset_in_seconds、total_usd、t
   assert.equal(lines[4], `${ICON.dir} demo-project`);
 });
 
+test('agy 版的花费：工具没给金额时，按价格表从会话记录里逐条算；有回复没能计价时带 + 号', () => {
+  const file = path.join(tmp, 'agy-cost.jsonl');
+  const step = (i, model, input, output, cached) => JSON.stringify({ step_index: i, source: 'MODEL', type: 'PLANNER_RESPONSE', created_at: '2026-01-01T00:00:00Z', model, input_tokens: input, output_tokens: output, cache_read_tokens: cached });
+  // Argon：(1M × 4 + 0.1M × 20 + 2M × 0.2) = 6.40；Neon：(0.5M × 3 + 0.1M × 15 + 1M × 0.15) = 3.15。思考强度的后缀不影响单价
+  fs.writeFileSync(file, [step(1, 'gemini-4-argon-high', 1e6, 1e5, 2e6), step(2, 'gemini-4-neon-xhigh', 5e5, 1e5, 1e6)].join('\n') + '\n');
+  const input = (id) => ({ conversation_id: id, transcript_path: file, model: { display_name: 'Gemini 4 Argon (High)' }, workspace: { current_dir: project }, terminal_width: 100 });
+  assert.ok(text(runAgy(input('agy-cost-1'))).split('\n')[2].includes(`${ICON.cost} 9.55 `));
+  // 工具给了金额：用它的，不自己算
+  assert.ok(text(runAgy({ ...input('agy-cost-2'), cost: { total_usd: 1.5 } })).split('\n')[2].includes(`${ICON.cost} 1.50 `));
+  // 价格表里没有的模型：不计价，金额后面带 + 号
+  fs.appendFileSync(file, step(3, 'some-new-model', 1e6, 1e6, 0) + '\n');
+  assert.ok(text(runAgy(input('agy-cost-3'))).split('\n')[2].includes(`${ICON.cost} 9.55+ `));
+  // Claude Code 的记录不自己算：没给金额就显示 —
+  assert.ok(text(run({ ...base(), cost: undefined })).split('\n')[2].includes(`${ICON.cost} — `));
+});
+
 test('agy 版 --install：在临时 HOME 下创建软链接并写入 settings.json', () => {
   const fakeHome = fs.mkdtempSync(path.join(tmp, 'agy-home-'));
   execFileSync(process.execPath, [agyScript, '--install'], {

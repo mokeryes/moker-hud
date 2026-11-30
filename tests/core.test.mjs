@@ -271,3 +271,16 @@ test('条长分两档：5H 是 5 的倍数、7D 是 7 的倍数，每段是整�
   assert.deepEqual(['ctx', 'h5', 'd7'].map((k) => core.BAR_TIERS[0].bars[k].w), [20, 20, 21]);
   assert.equal(core.BAR_TIERS[1].bars, core.BARS);
 });
+
+test('agy 的计价：按模型 id 前缀取官方标价，表里没有的模型返回 null', () => {
+  const { agyCost } = core;
+  const u = { input_tokens: 1e6, output_tokens: 1e6, cache_read_tokens: 1e6 };
+  assert.equal(agyCost({ ...u, model: 'gemini-4-argon-medium' }), 24.2);
+  assert.equal(agyCost({ ...u, model: 'gemini-4-carbon-high' }), 24.2);
+  assert.equal(agyCost({ ...u, model: 'gemini-4-neon-high' }), 18.15);
+  assert.equal(agyCost({ ...u, model: 'gemini-4-hydrogen-tiered-high' }), 9.075);
+  assert.equal(agyCost({ ...u, model: 'gemini-3.8-flash-high' }), 4.575);
+  assert.equal(agyCost({ ...u, model: 'claude-opus-5-5-high' }), 24.2);
+  assert.equal(agyCost({ ...u, model: 'unknown' }), null);
+  assert.equal(agyCost(u), null);
+});
