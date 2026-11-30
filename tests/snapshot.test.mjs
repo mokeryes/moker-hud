@@ -246,3 +246,72 @@ test('输入为空或不是 JSON 时什么都不输出', () => {
     assert.equal(execFileSync(process.execPath, [script], { input, encoding: 'utf8' }), '');
   }
 });
+
+const agyScript = path.join(root, 'agy', 'moker-agy-hud.mjs');
+function runAgy(input, { font = true, columns } = {}) {
+  return execFileSync(process.execPath, [agyScript], {
+    input: JSON.stringify(input), encoding: 'utf8',
+    env: {
+      PATH: process.env.PATH, HOME: tmp, TMPDIR: tmp,
+      MOKER_HUD_FONT: font ? '1' : '0', MOKER_HUD_NOW: String(NOW),
+      ...(columns == null ? {} : { COLUMNS: String(columns) }),
+    },
+  });
+}
+
+test('agy 版：Gemini 图标、quota 分桶与 reset_in_seconds、total_usd、terminal_width 及 agy 会话记录', () => {
+  const agyTranscript = path.join(tmp, 'agy-transcript.jsonl');
+  fs.writeFileSync(agyTranscript, [
+    JSON.stringify({ step_index: 0, source: 'USER_EXPLICIT', type: 'USER_INPUT', created_at: '2026-01-01T00:00:00Z' }),
+    JSON.stringify({ step_index: 1, source: 'MODEL', type: 'PLANNER_RESPONSE', created_at: '2026-01-01T00:00:00Z', input_tokens: 1000, cache_read_tokens: 50000, output_tokens: 600 }),
+    JSON.stringify({ step_index: 2, source: 'MODEL', type: 'GENERIC', created_at: '2026-01-01T00:00:10Z' }),
+  ].join('\n') + '\n');
+
+  const agyInput = {
+    conversation_id: 'agy-conv-1',
+    transcript_path: agyTranscript,
+    model: { id: 'gemini-3-pro-high', display_name: 'Gemini 3 Pro (High)', effort: 'high' },
+    workspace: { current_dir: project },
+    context_window: { used_percentage: 37 },
+    cost: { total_usd: 1.234, estimated: true },
+    terminal_width: 100,
+    quota: {
+      gemini_5h: { remaining_fraction: 0.58, reset_in_seconds: 9000 },
+      gemini_weekly: { remaining_fraction: 0.70, reset_time: new Date((nowSec + 362880) * 1000).toISOString() },
+      '3p_5h': { remaining_fraction: 0.05, reset_in_seconds: 300 }, // 非当前模型家族：不混入
+    },
+  };
+
+  const withFont = runAgy(agyInput);
+  const noFont = runAgy(agyInput, { font: false });
+  // 模型图标：装了字体是 3 格宽的 Gemini logo（U+E146–E148），没装字体是色块里的 ✦
+  assert.ok(withFont.startsWith('\x1b[38;2;66;133;244m\ue146\ue147\ue148\x1b[0m'));
+  assert.ok(noFont.startsWith('\x1b[48;2;66;133;244m\x1b[38;2;15;23;42m ✦ \x1b[0m'));
+
+  const lines = text(withFont).trimEnd().split('\n');
+  assert.equal(lines.length, 5);
+  assert.ok(lines[0].startsWith('\ue146\ue147\ue148 3 Pro·H '));
+  assert.ok(!lines[0].includes(B.tmp)); // agy 没有 prompt_cache：不显示 TMP 方块
+  // 数据行对齐：花费在模型下，token 总量（1.6K，不含 cache_read_tokens）在 CTX 下，速度（60 t/s）在 5H 下
+  const a = [...lines[0]], c = [...lines[2]];
+  assert.equal(c.length, a.length);
+  assert.equal(c.indexOf(ICON.tokens[0]), a.indexOf(B.ctx));
+  assert.equal(c.indexOf(ICON.speed[0]), a.indexOf(B.h5));
+  assert.ok(lines[2].includes(`${ICON.cost} 1.23 `) && lines[2].includes(`${ICON.tokens} 1.6K `) && lines[2].includes(`${ICON.speed} 60 t/s `));
+  assert.equal(lines[4], `${ICON.dir} demo-project`);
+});
+
+test('agy 版 --install：在临时 HOME 下创建软链接并写入 settings.json', () => {
+  const fakeHome = fs.mkdtempSync(path.join(tmp, 'agy-home-'));
+  execFileSync(process.execPath, [agyScript, '--install'], {
+    encoding: 'utf8',
+    env: { PATH: process.env.PATH, HOME: fakeHome, TMPDIR: tmp },
+  });
+  const linked = path.join(fakeHome, '.gemini', 'antigravity-cli', 'moker-agy-hud.mjs');
+  const settings = path.join(fakeHome, '.gemini', 'antigravity-cli', 'settings.json');
+  assert.equal(fs.lstatSync(linked).isSymbolicLink(), true);
+  assert.equal(fs.realpathSync(linked), fs.realpathSync(agyScript));
+  const cfg = JSON.parse(fs.readFileSync(settings, 'utf8'));
+  assert.equal(cfg.statusLine.type, 'command');
+  assert.equal(cfg.statusLine.padding, 0);
+});

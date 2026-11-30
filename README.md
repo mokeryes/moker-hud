@@ -8,7 +8,7 @@ Claude Code 和 Antigravity CLI 的状态栏：用量和重置时间一眼看清
 
 下面一块是项目：项目、一层层的分支、worktree 连成一条链，带着未提交的文件数和领先、落后的提交数。从当前分支派出去的 worktree 一行一个，不用切过去就能看到每个的进度。
 
-图里是 Claude Code 版。Antigravity CLI 版是较早的两行排法，只有用量条、重置时间和基本的 git 信息。
+图里是 Claude Code 版。Antigravity CLI 版采用相同的排法，模型图标换成 Gemini（由于 Antigravity CLI 不提供提示缓存的到期时间，不显示 TMP 方块）。
 
 想自己拖动试试，打开[在线演示](https://mokeryes.github.io/moker-hud/)。
 
