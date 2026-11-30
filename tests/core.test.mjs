@@ -64,6 +64,8 @@ test('模型名带版本号', () => {
   assert.equal(name({ display_name: 'Sonnet' }), 'Sonnet');
   assert.equal(name('claude-haiku-5-5'), 'Haiku 5.5');
   assert.equal(name({ display_name: 'Gemini 3 Pro (High)' }), '3 Pro');
+  assert.equal(name({ display_name: 'Gemini 4 Argon (Medium)', id: 'gemini-4-argon-medium' }), '4 Argon');
+  assert.equal(parseModelAndVendor({ model: { display_name: 'Gemini 3 Pro (High)' } }).logoGlyph, '\ue146\ue147\ue148');
 });
 
 test('思考强度', () => {
@@ -86,6 +88,8 @@ test('剩余时间比例', () => {
   assert.equal(getRemainingTimePct(nowSec + 99999, 18000), 100);
   assert.equal(getRemainingTimePct(nowSec - 1, 18000), null); // 已过期
   assert.equal(getRemainingTimePct(undefined, 18000), null);
+  assert.equal(getRemainingTimePct(undefined, 18000, 9000), 50); // agy 的 reset_in_seconds
+  assert.equal(getRemainingTimePct(nowSec + 9000, 18000, 0), null);
 });
 
 test('数字格式', () => {
