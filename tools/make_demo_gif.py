@@ -17,7 +17,7 @@ from PIL import Image
 ROOT = Path(__file__).resolve().parent.parent
 PAGE = (ROOT / "docs" / "index.html").as_uri()
 CHROME = "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome"
-WIDTH, HEIGHT, SCALE = 960, 420, 1.5
+WIDTH, HEIGHT, SCALE = 960, 318, 1.5
 FRAMES, FRAME_MS = 80, 110
 
 

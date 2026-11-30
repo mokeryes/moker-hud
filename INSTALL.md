@@ -50,7 +50,7 @@ Claude Code 和 Antigravity CLI（agy）的状态栏。两个版本的排法不�
 
 其他：
 
-- 装了自带字体时，色块、条、徽章、图标块都比行高矮一点（上下各缩 1/12），文字后面没有底色，所以上下两行之间有一条缝，不会粘在一起。用量条末端那一格里没填满的部分会露出终端的底色。
+- 第一行的用量条、徽章和缓存方块是整行高，时间线紧贴在用量条下面。装了自带字体时，数据行和项目行的图标块比行高矮一点（上下各缩 1/12），文字后面没有底色，所以上下两行之间有一条缝，不会粘在一起。
 - 终端太窄放不下时会自动让步：先用小档，再把间隔缩小，然后依次收起 7D 条、缓存方块、5H 条；数据块那一行从后往前去掉数据块；项目行把最长的名称逐个截短，还放不下就省略中间的分支。
 - Claude Code 的状态栏实际能用的宽度比终端列数少 4 列，脚本已经留出来了。如果行尾出现省略号或右边空得太多，在状态栏命令前加 `MOKER_HUD_MARGIN=数字` 调整。
 - 脚本会在系统临时目录的 `moker-hud` 文件夹里放几个小的状态文件（记录文件的读取进度、缓存 5 秒的 git 结果、算转速用的用量历史）。超过 7 天没更新的会自动删除，手动删掉也没关系。
@@ -183,10 +183,10 @@ sh tools/install.sh
 | `claude/moker-claude-hud.mjs` | Claude Code 的状态栏脚本 |
 | `agy/moker-agy-hud.mjs` | agy 的状态栏脚本 |
 | `lib/core.mjs` | Claude Code 版的核心模块：各种色块和条的画法、模型名、git 和分支关系、会话记录统计 |
-| `font/MokerHud.ttf` | 字体成品（53 个自定义字符，U+E110–U+E145：时间线、徽章、Claude logo、矮色块和图标块） |
+| `font/MokerHud.ttf` | 字体成品（56 个自定义字符，U+E110–U+E148：时间线、徽章、Claude 和 Gemini 的 logo、矮色块和图标块） |
 | `font/build_font.py` | 字体生成脚本 |
 | `font/letters.json` | 徽章字母和图标的轮廓（取自 Maple Mono NF CN ExtraBold） |
-| `font/claude-logo.svg` | Claude logo 的轮廓（取自 Simple Icons） |
+| `font/claude-logo.svg`、`font/gemini-logo.svg` | Claude 和 Gemini logo 的轮廓（取自 Simple Icons） |
 | `font/extract_letters.py` | 从开源字体里提取字母和图标轮廓的脚本 |
 | `font/OFL.txt` | 字体部分的许可证 |
 | `tools/install.sh` | 安装字体并链接两份脚本 |
@@ -200,4 +200,4 @@ sh tools/install.sh
 
 - 代码：[MIT](LICENSE)。
 - 字体（`font/MokerHud.ttf` 和 `font/letters.json`）：[SIL Open Font License 1.1](font/OFL.txt)。徽章里的字母和图标块里的图标，轮廓取自 [Maple Mono](https://github.com/subframe7536/maple-font) 的 NF 版本（其中几个图标来自它自带的 Nerd Fonts 符号），它按 OFL 1.1 授权，由它派生的字体必须沿用同一许可证。
-- Claude logo 的轮廓取自 [Simple Icons](https://simpleicons.org)（CC0）。logo 本身是 Anthropic 的商标，这里只用来标示当前模型属于 Claude；本项目和 Anthropic 没有关联。
+- Claude 和 Gemini logo 的轮廓取自 [Simple Icons](https://simpleicons.org)（CC0）。logo 本身分别是 Anthropic 和 Google 的商标，这里只用来标示当前模型属于哪一家；本项目和这两家公司没有关联。

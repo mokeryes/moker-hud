@@ -9,126 +9,105 @@
   徽章里的字母和图标块里的图标，轮廓取自 Maple Mono NF CN ExtraBold（https://github.com/subframe7536/maple-font），
   按 SIL Open Font License 1.1 授权，见仓库 font/OFL.txt。页面其余部分按 MIT 授权。
 -->
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Noto+Serif+SC:wght@400;700;900&family=Playfair+Display:wght@700;900&display=swap" rel="stylesheet">
 <style>
+  /* 版式沿用介绍视频的那一套：绿灰纸面、衬线字、墨色卡、朱红点缀；层级靠字号、留白和 1px 线 */
   :root {
-    --bg:#0b0d11; --panel:#0e1116; --line:#222733; --text:#cfd6e1; --dim:#7d8898; --accent:#38bdf8;
-    --violet:#c084fc; --gold:#fbbf24; --ok:#4ade80; --warn:#fb7185;
+    --font-display:"Playfair Display","Noto Serif SC","Songti SC",Georgia,serif;
+    --font-body:Georgia,"Times New Roman","Noto Serif SC","Songti SC","SimSun",serif;
+    --bg:#eef0ee; --surface:#fff; --ink:#171a17; --ink-2:#4c554d; --ink-3:#7d877e; --line:#cfd4cd;
+    --accent:#d9481f; --go:#1c7a4d;
+    --shadow:0 1px 2px rgba(23,26,23,.06), 0 8px 24px -12px rgba(23,26,23,.18);
   }
   * { box-sizing:border-box; }
-  body { margin:0; background:var(--bg); color:var(--text); font:15px/1.7 -apple-system,BlinkMacSystemFont,"PingFang SC","Segoe UI","Helvetica Neue",sans-serif; }
-  main { max-width:960px; margin:0 auto; padding:44px 24px 72px; }
+  body { margin:0; background:var(--bg); color:var(--ink); font:16.5px/1.65 var(--font-body); }
+  main { max-width:1000px; margin:0 auto; padding:40px 20px 56px; }
   a { color:var(--accent); text-decoration:none; }
   a:hover { text-decoration:underline; }
-  h1 { font-size:26px; line-height:1.3; margin:0 0 8px; letter-spacing:.2px; }
-  h2 { font-size:16px; margin:34px 0 10px; color:#e7ecf3; }
-  p { margin:6px 0; }
-  .lead { color:var(--dim); max-width:46em; }
-  .dim { color:var(--dim); }
+  header { display:flex; align-items:baseline; justify-content:space-between; gap:14px; padding-bottom:14px; border-bottom:1px solid var(--line); }
+  h1 { font:900 44px/1.1 var(--font-display); margin:0; letter-spacing:.01em; }
+  .repo { font-weight:700; white-space:nowrap; }
 
-  .term { margin:22px 0 0; background:var(--panel); border:1px solid var(--line); border-radius:10px; overflow:hidden; }
-  .term-bar { display:flex; align-items:center; gap:7px; padding:9px 14px; border-bottom:1px solid var(--line); font-size:12px; color:var(--dim); }
-  .term-bar i { width:10px; height:10px; border-radius:50%; background:#2b3140; }
-  .term-bar span { margin-left:8px; }
-  .term-body { padding:22px 20px 20px; overflow:hidden; }
-  .screen { font:20px/26px ui-monospace,"SF Mono",Menlo,Consolas,"Liberation Mono",monospace; display:inline-grid; grid-auto-rows:26px; white-space:pre; }
+  /* 状态栏放在墨色卡上 */
+  .term { margin:22px 0 0; background:var(--ink); border-radius:14px; box-shadow:0 10px 24px -10px rgba(23,26,23,.45); overflow:hidden; }
+  .term-body { padding:26px 24px 24px; overflow:hidden; }
+  .screen { font:20px/26px ui-monospace,"SF Mono",Menlo,Consolas,"Liberation Mono",monospace; display:inline-grid; grid-auto-rows:26px; white-space:pre; color:#cfd6e1; }
   .cell { display:flex; align-items:stretch; height:26px; }
-  .cell > span { overflow:hidden; }
-  .cell > span { display:inline-block; }
+  .cell > span { overflow:hidden; display:inline-block; }
   .sep { color:#475569; }
   .screen svg { display:block; height:26px; }
   #screen { width:100%; }
-  .closeup { margin:10px 0 6px; height:52px; overflow:hidden; }
 
-  .toolbar { display:flex; flex-wrap:wrap; gap:8px 18px; align-items:center; margin:14px 0 0; }
+  .toolbar { display:flex; flex-wrap:wrap; gap:8px 22px; align-items:center; margin:16px 0 0; }
   .toolbar .grp { display:flex; flex-wrap:wrap; gap:6px; align-items:center; }
-  .toolbar .lbl { font-size:13px; color:var(--dim); margin-right:2px; }
-  button { background:#161b24; color:var(--text); border:1px solid var(--line); border-radius:6px; padding:5px 11px; font:inherit; font-size:13px; cursor:pointer; }
-  button:hover { border-color:#3b4558; }
-  button.on { border-color:var(--accent); color:var(--accent); }
+  button { background:var(--surface); color:var(--ink-2); border:1px solid var(--line); border-radius:999px; padding:3px 13px; min-height:36px; font:14px var(--font-body); cursor:pointer; transition:border-color .15s; }
+  button:hover { border-color:var(--ink-3); }
+  button.on { border-color:var(--accent); color:var(--accent); font-weight:700; }
+  #play { min-width:52px; background:var(--ink); color:var(--bg); border-color:var(--ink); }
+  #play.on { background:var(--accent); border-color:var(--accent); color:#fff; }
   button:focus-visible, input:focus-visible { outline:2px solid var(--accent); outline-offset:2px; }
 
-  .panels { display:grid; grid-template-columns:repeat(auto-fit,minmax(250px,1fr)); gap:14px; margin-top:18px; }
-  .panel { border:1px solid var(--line); border-radius:10px; padding:14px 16px 12px; background:#0d1015; }
-  .panel h3 { margin:0 0 8px; font-size:14px; display:flex; align-items:center; gap:8px; }
-  .panel h3 .dot { width:9px; height:9px; border-radius:2px; }
-  .panel label { display:block; font-size:13px; color:var(--dim); margin-top:8px; }
-  .panel label b { float:right; color:var(--text); font-weight:600; font-variant-numeric:tabular-nums; }
-  input[type=range] { width:100%; margin:4px 0 0; accent-color:var(--accent); }
-  .status { margin-top:10px; font-size:13px; min-height:1.7em; font-variant-numeric:tabular-nums; }
-  .status.ok { color:var(--ok); }
-  .status.warn { color:var(--warn); }
+  .panels { display:grid; grid-template-columns:repeat(auto-fit,minmax(260px,1fr)); gap:14px; margin-top:18px; }
+  .panel { background:var(--surface); border:1px solid var(--line); border-radius:14px; padding:16px 16px 12px; box-shadow:var(--shadow); }
+  .ink { background:var(--ink); border-radius:8px; padding:12px 12px 8px; }
+  .closeup { height:52px; overflow:hidden; }
+  .ctl { display:flex; align-items:center; gap:10px; margin-top:10px; }
+  .ctl i { flex:0 0 14px; height:14px; border-radius:3px; }            /* 滑块调的是哪一样：粗块是用量，细线是剩余时间 */
+  .ctl i.thin { height:3px; border-radius:0; }
+  .ctl b { flex:0 0 3.4em; text-align:right; font:700 15px var(--font-display); font-variant-numeric:lining-nums tabular-nums; }
+  input[type=range] { flex:1; min-width:0; margin:0; accent-color:var(--accent); }
+  /* 节奏：一个圆点，绿是有余量，朱红是用得比时间快 */
+  .status { width:9px; height:9px; border-radius:50%; background:var(--line); margin:10px 0 0 auto; }
+  .status.ok { background:var(--go); }
+  .status.warn { background:var(--accent); }
 
-  .how { display:grid; grid-template-columns:repeat(auto-fit,minmax(250px,1fr)); gap:10px 26px; padding:0; margin:0; list-style:none; }
-  .how li { padding-left:14px; border-left:2px solid var(--line); }
-  .how b { color:#e7ecf3; }
   body.shot main { max-width:none; padding:14px 16px 6px; }
-  body.shot h1, body.shot .lead, body.shot .repo, body.shot .toolbar, body.shot h2, body.shot .how, body.shot footer,
-  body.shot .panel label, body.shot #st-ctx { display:none; }
+  body.shot header, body.shot .toolbar, body.shot footer, body.shot .ctl, body.shot .status { display:none; }
   body.shot .term { margin-top:0; }
   body.shot .panels { margin-top:12px; gap:12px; }
-  body.shot .status { min-height:3.4em; margin-top:6px; }
-  body.shot .panel { padding-bottom:8px; }
-  footer { margin-top:40px; padding-top:16px; border-top:1px solid var(--line); font-size:13px; color:var(--dim); }
+  body.shot .panel { padding:12px; }
+  footer { margin-top:36px; padding-top:14px; border-top:1px solid var(--line); font-size:12.5px; color:var(--ink-3); }
 </style>
 </head>
 <body>
 <main>
-  <h1>moker-hud 演示</h1>
-  <p class="lead">Claude Code 和 Antigravity CLI 的状态栏。上面一块是模型：用量和重置时间画在上下两根紧贴的条上，数值每变化 1%，条的长度就变化一小段，下面挂着本次会话的花费、token 总消耗和输出速度，和上面的条一一对应。下面一块是项目：分支、worktree，以及派出去的每个 worktree 的状态。拖动下面的滑块，或者点"播放"看一个 5 小时窗口里的变化。这里画的是 Claude Code 版。</p>
-  <p class="repo"><a href="https://github.com/mokeryes/moker-hud">GitHub 仓库与安装说明 →</a></p>
+  <header>
+    <h1>moker-hud</h1>
+    <a class="repo" href="https://github.com/mokeryes/moker-hud">GitHub ›</a>
+  </header>
 
-  <div class="term">
-    <div class="term-bar"><i></i><i></i><i></i><span>状态栏（按终端字符格等比例绘制）</span></div>
-    <div class="term-body"><div id="screen"></div></div>
-  </div>
+  <div class="term"><div class="term-body"><div id="screen"></div></div></div>
 
   <div class="toolbar">
-    <div class="grp"><button id="play" aria-pressed="false">▶ 播放</button></div>
-    <div class="grp"><span class="lbl">场景</span><span id="presets" class="grp"></span></div>
-    <div class="grp"><span class="lbl">项目</span><span id="scenes" class="grp"></span></div>
-    <div class="grp"><span class="lbl">画法</span><span id="modes" class="grp"></span></div>
+    <div class="grp"><button id="play" aria-pressed="false" aria-label="播放"></button></div>
+    <div class="grp" id="scenes"></div>
+    <div class="grp" id="modes"></div>
   </div>
 
   <div class="panels">
     <div class="panel">
-      <h3><span class="dot" style="background:#94a3b8"></span>CTX 上下文</h3>
-      <div class="closeup" id="cu-ctx"></div>
-      <label>已用 <b id="v-ctx"></b><input type="range" min="0" max="100" step="1" id="s-ctx" aria-label="上下文已用百分比"></label>
-      <label>提示缓存还剩 <b id="v-cache"></b><input type="range" min="0" max="60" step="1" id="s-cache" aria-label="提示缓存剩余分钟数"></label>
-      <div class="status dim" id="st-ctx"></div>
+      <div class="ink"><div class="closeup" id="cu-ctx"></div></div>
+      <div class="ctl"><i style="background:#94a3b8"></i><input type="range" min="0" max="100" step="1" id="s-ctx" aria-label="上下文已用百分比"><b id="v-ctx"></b></div>
+      <div class="ctl"><i style="background:#ff6e1e"></i><input type="range" min="0" max="60" step="1" id="s-cache" aria-label="提示缓存剩余分钟数"><b id="v-cache"></b></div>
     </div>
     <div class="panel">
-      <h3><span class="dot" style="background:var(--violet)"></span>5H 五小时额度</h3>
-      <div class="closeup" id="cu-5"></div>
-      <label>已用 <b id="v-u5"></b><input type="range" min="0" max="100" step="1" id="s-u5" aria-label="5 小时额度已用百分比"></label>
-      <label>距离重置的剩余时间 <b id="v-r5"></b><input type="range" min="0" max="100" step="1" id="s-r5" aria-label="5 小时窗口剩余时间百分比"></label>
+      <div class="ink"><div class="closeup" id="cu-5"></div></div>
+      <div class="ctl"><i style="background:#c084fc"></i><input type="range" min="0" max="100" step="1" id="s-u5" aria-label="5 小时额度已用百分比"><b id="v-u5"></b></div>
+      <div class="ctl"><i class="thin" style="background:#c084fc"></i><input type="range" min="0" max="100" step="1" id="s-r5" aria-label="5 小时窗口剩余时间百分比"><b id="v-r5"></b></div>
       <div class="status" id="st-5"></div>
     </div>
     <div class="panel">
-      <h3><span class="dot" style="background:var(--gold)"></span>7D 七天额度</h3>
-      <div class="closeup" id="cu-7"></div>
-      <label>已用 <b id="v-u7"></b><input type="range" min="0" max="100" step="1" id="s-u7" aria-label="7 天额度已用百分比"></label>
-      <label>距离重置的剩余时间 <b id="v-r7"></b><input type="range" min="0" max="100" step="1" id="s-r7" aria-label="7 天窗口剩余时间百分比"></label>
+      <div class="ink"><div class="closeup" id="cu-7"></div></div>
+      <div class="ctl"><i style="background:#fbbf24"></i><input type="range" min="0" max="100" step="1" id="s-u7" aria-label="7 天额度已用百分比"><b id="v-u7"></b></div>
+      <div class="ctl"><i class="thin" style="background:#fbbf24"></i><input type="range" min="0" max="100" step="1" id="s-r7" aria-label="7 天窗口剩余时间百分比"><b id="v-r7"></b></div>
       <div class="status" id="st-7"></div>
     </div>
   </div>
 
-  <h2>怎么读</h2>
-  <ul class="how">
-    <li><b>粗条是用量。</b>从左往右增长，越接近上限颜色越鲜艳。每格分 8 小段，所以 1% 的变化也看得见。条长分两档，窗口够宽时用长的一档，再宽也不会更长，免得又细又长。</li>
-    <li><b>条下面的细线是剩余时间。</b>右端固定，随时间从左边缩短。额度没用过或窗口还没开始时是满的。</li>
-    <li><b>细线分段，数段数就是剩余时间。</b>5H 分 5 段，每段 1 小时；7D 分 7 段，每段 1 天。相邻两段颜色交替，中间留一道缺口。</li>
-    <li><b>上下重叠就是用得比时间快。</b>用量条的右端伸到了细线的上方；两者之间留有空隙，就是还有余量。</li>
-    <li><b>5H 和 7D 的徽章是转速表。</b>颜色表示现在烧得多快：没在用是暗青，刚好能撑到重置是黄绿，照这样只能撑一半时间就是红。</li>
-    <li><b>TMP 方块是提示缓存的热度。</b>它和模型用短线连在一起，因为换模型缓存就失效。刚回复完是鲜艳的暖橙，随时间变淡；最后 5 分钟变成亮黄；失效后变灰。</li>
-    <li><b>模型下面挂着会话数据。</b>按官方标价估算的等额 API 花费、token 总消耗（不算缓存读取）、最近一次回复的输出速度。token 总消耗在上下文条的正下方，输出速度在 5H 的正下方。</li>
-    <li><b>项目行是一条链。</b>项目、一层层的分支、worktree。当前分支后面是有改动没提交的文件数（●）、领先（↑）和落后（↓）的提交数。分支和 worktree 同名时合成一块，两个图标并排。</li>
-    <li><b>派出去的 worktree 一行一个。</b>挂在当前分支下面，各自带着状态和最近一次提交距今多久，不用切过去就能看到进度。</li>
-  </ul>
-
   <footer>
-    徽章里的字母和图标块里的图标，轮廓取自 <a href="https://github.com/subframe7536/maple-font">Maple Mono</a>（OFL 1.1）。Claude logo 是 Anthropic 的商标。
-    真实状态栏里，细线、徽章、图标块和 logo 由项目自带的字体绘制，色块比行高矮一点，上下两行之间因此有一条缝；没装字体时会退回"标准字符"画法，可以用上面的"画法"切换查看。
+    图标轮廓取自 <a href="https://github.com/subframe7536/maple-font">Maple Mono</a>（OFL 1.1）。Claude logo 是 Anthropic 的商标。
   </footer>
 </main>
 
@@ -163,13 +142,6 @@ const WIDE = { ctx: { w: 20 }, h5: { ...BARS.h5, w: 20, seg: 4 }, d7: { ...BARS.
 const toE = (pct, W) => pct > 0 ? Math.max(1, Math.round(Math.min(100, pct) * W * 8 / 100)) : 0;
 
 const state = { ctx: 17, u5: 42, r5: 50, u7: 30, r7: 60, cache: 40, font: true, playing: false, scene: 'main', recent: null };
-const presets = [
-  ['节奏正常', { ctx: 17, u5: 42, r5: 50, u7: 30, r7: 60, cache: 40 }],
-  ['刚开始', { ctx: 3, u5: 1, r5: 97, u7: 14, r7: 37, cache: 60 }],
-  ['没用过', { ctx: 0, u5: 0, r5: 100, u7: 0, r7: 100, cache: 60 }],
-  ['用得猛', { ctx: 60, u5: 70, r5: 60, u7: 85, r7: 40, cache: 4 }],
-  ['快用完', { ctx: 96, u5: 97, r5: 12, u7: 99, r7: 3, cache: 0 }],
-];
 // 项目区块的三种情况
 const scenes = {
   main: ['主会话', { chain: ['main'], dirty: 4, ahead: 1, children: [
@@ -198,13 +170,13 @@ const link = () => [box(2, rect(0, CH / 2 - 1.5, 2 * CW, 3, SEP)), 2];
 const dash = (n) => [box(n, rect(0, CH / 2 - 0.75, n * CW, 1.5, SEP)), n];
 const elbow = (tee) => [box(2, rect(CW / 2 - 0.75, 0, 1.5, tee ? CH : CH / 2 + 0.75, SEP) + rect(CW / 2, CH / 2 - 0.75, CW * 1.5, 1.5, SEP)), 2];
 
-// 用量条。自带字体画法：条身和背景都是矮色块，末端那一格里没填满的部分露出终端的底色
+// 用量条：两种画法都是整行高。末端那一格要同时显示已用的颜色和背景色，终端里只有“字符色 + 整格高的底色”能做到
 function usageBar(pct, { w: W }) {
-  const u = toE(pct, W), y = blockTop(), h = blockTall();
+  const u = toE(pct, W), y = 0, h = CH;
   let out = '';
   for (let i = 0; i < W; i++) {
     const f = Math.max(0, Math.min(8, u - 8 * i));
-    if (!state.font || f === 0) out += rect(i * CW, y, CW, h, TRACK);
+    out += rect(i * CW, y, CW, h, TRACK);
     if (f > 0) out += rect(i * CW, y, f * EW, h, grad(i / (W - 1)));
   }
   return [box(W, out), W];
@@ -252,7 +224,7 @@ const cache = {};
 function badge(label, color) {
   const key = `b${label}`;
   if (!cache[key]) {
-    const [b, t] = [BOTTOM + CELL_H * INSET, TOP - CELL_H * INSET], height = t - b;
+    const [b, t] = [BOTTOM, TOP], height = t - b; // 徽章和条一样是整格高
     const x1 = ADV * 0.9, padX = x1 * 0.13, padY = height * 0.065, gap = height * 0.05, n = label.length;
     const slotW = x1 - 2 * padX, slotH = (height - 2 * padY - (n - 1) * gap) / n;
     let d = `M0,${TOP - t}L${x1},${TOP - t}L${x1},${TOP - b}L0,${TOP - b}Z`;
@@ -310,7 +282,7 @@ function cacheColor(min) {
   const t = (Math.max(1, Math.min(100, Math.ceil(min / 60 * 100))) - 1) / 99;
   return 'rgb(' + [140, 96, 80].map((c, k) => Math.round(c + ([255, 110, 30][k] - c) * t)).join(',') + ')';
 }
-const cacheSquare = () => join([...(state.font ? [badge('TMP', OFFWHITE)] : []), [box(2, rect(0, blockTop(), 2 * CW, blockTall(), cacheColor(state.cache))), 2]]);
+const cacheSquare = () => join([...(state.font ? [badge('TMP', OFFWHITE)] : []), [box(2, rect(0, 0, 2 * CW, CH, cacheColor(state.cache))), 2]]);
 
 // ---------- 状态栏 ----------
 const fmtTok = (n) => n >= 1e6 ? `${(n / 1e6).toFixed(1)}M` : `${Math.round(n / 1e3)}K`;
@@ -388,7 +360,6 @@ function pace(used, rem) {
 // ---------- 界面 ----------
 const $ = (id) => document.getElementById(id);
 const keys = ['ctx', 'u5', 'r5', 'u7', 'r7'];
-$('presets').innerHTML = presets.map(([name], i) => `<button data-p="${i}">${name}</button>`).join('');
 $('scenes').innerHTML = Object.entries(scenes).map(([key, [name]]) => `<button data-s="${key}">${name}</button>`).join('');
 $('modes').innerHTML = `<button data-f="1">自带字体</button><button data-f="0">标准字符</button>`;
 
@@ -396,21 +367,21 @@ function render() {
   for (const k of keys) { $('s-' + k).value = state[k]; $('v-' + k).textContent = Math.round(state[k]) + '%'; }
   document.querySelectorAll('[data-f]').forEach((b) => b.classList.toggle('on', (b.dataset.f === '1') === state.font));
   document.querySelectorAll('[data-s]').forEach((b) => b.classList.toggle('on', b.dataset.s === state.scene));
-  $('play').textContent = state.playing ? '❚❚ 暂停' : '▶ 播放';
+  $('play').textContent = state.playing ? '❚❚' : '▶';
+  $('play').setAttribute('aria-label', state.playing ? '暂停' : '播放');
   $('play').classList.toggle('on', state.playing);
   $('play').setAttribute('aria-pressed', state.playing);
   $('s-cache').value = state.cache;
-  $('v-cache').textContent = state.cache <= 0 ? '已失效' : Math.round(state.cache) + ' 分钟';
+  $('v-cache').textContent = state.cache <= 0 ? '0′' : Math.round(state.cache) + '′';
   $('screen').innerHTML = screen();
   fit();
   $('cu-ctx').innerHTML = closeup('CTX', GRAY, state.ctx, null, BARS.ctx);
   $('cu-5').innerHTML = closeup('5H', tach(speedOf(state.u5, state.r5, state.recent)), state.u5, state.r5, BARS.h5);
   $('cu-7').innerHTML = closeup('7D', tach(speedOf(state.u7, state.r7, null)), state.u7, state.r7, BARS.d7);
   fitCloseups();
-  $('st-ctx').textContent = `条长 ${toE(state.ctx, BARS.ctx.w)} / ${BARS.ctx.w * 8} 小段`;
   for (const [id, u, r] of [['st-5', state.u5, state.r5], ['st-7', state.u7, state.r7]]) {
     const [msg, cls] = pace(Math.round(u), Math.round(r));
-    $(id).textContent = msg; $(id).className = 'status ' + (cls || 'dim');
+    $(id).title = msg; $(id).setAttribute('aria-label', msg); $(id).className = 'status ' + cls; // 页面上只画一个圆点，文字留给读屏和悬停
   }
 }
 
@@ -419,7 +390,6 @@ $('s-cache').addEventListener('input', (e) => { state.cache = +e.target.value; s
 document.addEventListener('click', (e) => {
   const b = e.target.closest('button'); if (!b) return;
   if (b.id === 'play') { state.playing ? stop() : start(); render(); return; }
-  if (b.dataset.p) { stop(); Object.assign(state, presets[+b.dataset.p][1]); }
   if (b.dataset.s) state.scene = b.dataset.s;
   if (b.dataset.f) state.font = b.dataset.f === '1';
   render();
