@@ -53,7 +53,7 @@ def shoot(job):
     subprocess.run([
         CHROME, "--headless=new", "--disable-gpu", "--hide-scrollbars",
         f"--user-data-dir={tmp}/profile{index}", f"--force-device-scale-factor={SCALE}",
-        f"--window-size={WIDTH},{HEIGHT}", f"--screenshot={out}", f"{PAGE}?shot=1&{query}",
+        f"--window-size={WIDTH},{HEIGHT}", f"--screenshot={out}", f"{PAGE}?shot=1&lang=en&{query}",
     ], check=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
     return out
 

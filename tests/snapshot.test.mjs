@@ -16,10 +16,10 @@ fs.mkdirSync(project);
 const NOW = Date.UTC(2026, 0, 1), nowSec = NOW / 1000;
 
 const MARGIN = 4; // 状态栏左右的留白：脚本能用的宽度是 COLUMNS - 4
-function run(input, { font = true, columns = 100 } = {}) {
+function run(input, { font = true, columns = 100, lang = 'zh' } = {}) {
   return execFileSync(process.execPath, [script], {
     input: JSON.stringify(input), encoding: 'utf8',
-    env: { PATH: process.env.PATH, HOME: tmp, TMPDIR: tmp, MOKER_HUD_FONT: font ? '1' : '0', MOKER_HUD_NOW: String(NOW), COLUMNS: String(columns) },
+    env: { PATH: process.env.PATH, HOME: tmp, TMPDIR: tmp, MOKER_HUD_FONT: font ? '1' : '0', MOKER_HUD_NOW: String(NOW), COLUMNS: String(columns), MOKER_HUD_LANG: lang },
   });
 }
 const base = (over = {}) => ({
@@ -190,7 +190,7 @@ test('项目区块：链、同名合并、派出去的 worktree 一行一个', (
   git(repo, 'add', '.gitignore');
   git(repo, 'commit', '-q', '-m', 'ignore');
 
-  const rows = (dir, columns = 120) => text(run(base({ workspace: { current_dir: dir } }), { columns })).trimEnd().split('\n').slice(4).map((l) => l.trimEnd());
+  const rows = (dir, columns = 120, lang = 'zh') => text(run(base({ workspace: { current_dir: dir } }), { columns, lang })).trimEnd().split('\n').slice(4).map((l) => l.trimEnd());
   // 从会话：main → feat/login，分支和 worktree 同名，合成一块、两个图标；↑2 ↓2 是相对 main 算的
   assert.deepEqual(rows(login), [`${ICON.dir} chain-repo ━━${ICON.branch} main ━━${ICON.both} feat/login ●1 ↑2 ↓2`]);
   // 不同名：worktree 单独一块
@@ -202,6 +202,8 @@ test('项目区块：链、同名合并、派出去的 worktree 一行一个', (
   assert.equal(main[1], `${pad}├─${ICON.both} feat/login ●1 ↑2 ↓2  3 分钟前`);
   assert.equal(main[2], `${pad}└─${ICON.branch} hotfix/timeout ↓2 ━━${ICON.worktree} prod-fix  3 分钟前`);
   assert.equal(main.length, 3);
+  // 英文界面：多久以前换成 3m ago
+  assert.equal(rows(repo, 120, 'en')[1], `${pad}├─${ICON.both} feat/login ●1 ↑2 ↓2  3m ago`);
   // 窄终端：每一行都不超过宽度
   for (const columns of [70, 50, 40]) {
     for (const dir of [repo, login, odd]) for (const l of rows(dir, columns)) assert.ok(width(l) <= columns - MARGIN, `columns=${columns} ${l}`);
@@ -212,6 +214,7 @@ test('项目区块：链、同名合并、派出去的 worktree 一行一个', (
   const many = rows(repo);
   assert.equal(many.length, 5);
   assert.equal(many[4], `${pad}└─ … 还有 2 个`);
+  assert.equal(rows(repo, 120, 'en')[4], `${pad}└─ … 2 more`);
 });
 
 test('窄终端：每一行都不超过终端宽度；依次收起 7D、缓存方块、5H', () => {

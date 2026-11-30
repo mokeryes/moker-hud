@@ -4,7 +4,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { parseModelAndVendor, renderHud } from '../lib/core.mjs';
+import { isZh, parseModelAndVendor, renderHud } from '../lib/core.mjs';
 
 // 终端直接运行 `node moker-agy-hud.mjs`（或在 agy `!` 模式加 `--install` / 空 stdin 跑副本）时自动安装
 const selfPath = fileURLToPath(import.meta.url);
@@ -44,8 +44,8 @@ if (explicitInstall || (!raw.trim() && !isInstalledCopy)) {
     stack_with_default: true,
   };
   fs.writeFileSync(settingsPath, JSON.stringify(cfg, null, 2) + '\n', 'utf8');
-  console.log('\x1b[32m✔ moker-agy-hud 已安装至:\x1b[0m', dstScript);
-  console.log('\x1b[36m➜ 状态栏已更新（如未刷新可输入 /statusline 回车）！\x1b[0m');
+  console.log(`\x1b[32m✔ ${isZh() ? 'moker-agy-hud 已安装至:' : 'moker-agy-hud installed at:'}\x1b[0m`, dstScript);
+  console.log(`\x1b[36m➜ ${isZh() ? '状态栏已更新（如未刷新可输入 /statusline 回车）！' : 'Status line updated (type /statusline and press Enter if it does not refresh).'}\x1b[0m`);
   process.exit(0);
 }
 
