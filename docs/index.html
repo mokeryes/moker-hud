@@ -74,7 +74,7 @@
 <body>
 <main>
   <h1>moker-hud 演示</h1>
-  <p class="lead">Claude Code 和 Antigravity CLI 的状态栏。上面一块是模型：用量和重置时间画在上下两根紧贴的条上，数值每变化 1%，条的长度就变化一小段，下面挂着本次会话的花费、token 总消耗、输出速度和会话名。下面一块是项目：分支、worktree，以及派出去的每个 worktree 的状态。拖动下面的滑块，或者点"播放"看一个 5 小时窗口里的变化。这里画的是 Claude Code 版。</p>
+  <p class="lead">Claude Code 和 Antigravity CLI 的状态栏。上面一块是模型：用量和重置时间画在上下两根紧贴的条上，数值每变化 1%，条的长度就变化一小段，下面挂着本次会话的花费、token 总消耗和输出速度，和上面的条一一对应。下面一块是项目：分支、worktree，以及派出去的每个 worktree 的状态。拖动下面的滑块，或者点"播放"看一个 5 小时窗口里的变化。这里画的是 Claude Code 版。</p>
   <p class="repo"><a href="https://github.com/mokeryes/moker-hud">GitHub 仓库与安装说明 →</a></p>
 
   <div class="term">
@@ -115,13 +115,13 @@
 
   <h2>怎么读</h2>
   <ul class="how">
-    <li><b>粗条是用量。</b>从左往右增长，越接近上限颜色越鲜艳。每格分 8 小段，所以 1% 的变化也看得见。三个条平分模型名之外的宽度，窗口越宽条越长。</li>
+    <li><b>粗条是用量。</b>从左往右增长，越接近上限颜色越鲜艳。每格分 8 小段，所以 1% 的变化也看得见。条长分两档，窗口够宽时用长的一档，再宽也不会更长，免得又细又长。</li>
     <li><b>条下面的细线是剩余时间。</b>右端固定，随时间从左边缩短。额度没用过或窗口还没开始时是满的。</li>
     <li><b>细线分段，数段数就是剩余时间。</b>5H 分 5 段，每段 1 小时；7D 分 7 段，每段 1 天。相邻两段颜色交替，中间留一道缺口。</li>
     <li><b>上下重叠就是用得比时间快。</b>用量条的右端伸到了细线的上方；两者之间留有空隙，就是还有余量。</li>
     <li><b>5H 和 7D 的徽章是转速表。</b>颜色表示现在烧得多快：没在用是暗青，刚好能撑到重置是黄绿，照这样只能撑一半时间就是红。</li>
     <li><b>TMP 方块是提示缓存的热度。</b>它和模型用短线连在一起，因为换模型缓存就失效。刚回复完是鲜艳的暖橙，随时间变淡；最后 5 分钟变成亮黄；失效后变灰。</li>
-    <li><b>模型下面挂着会话数据。</b>按官方标价估算的等额 API 花费、token 总消耗（不算缓存读取）、最近一次回复的输出速度、会话名。</li>
+    <li><b>模型下面挂着会话数据。</b>按官方标价估算的等额 API 花费、token 总消耗（不算缓存读取）、最近一次回复的输出速度。token 总消耗在上下文条的正下方，输出速度在 5H 的正下方。</li>
     <li><b>项目行是一条链。</b>项目、一层层的分支、worktree。当前分支后面是有改动没提交的文件数（●）、领先（↑）和落后（↓）的提交数。分支和 worktree 同名时合成一块，两个图标并排。</li>
     <li><b>派出去的 worktree 一行一个。</b>挂在当前分支下面，各自带着状态和最近一次提交距今多久，不用切过去就能看到进度。</li>
   </ul>
@@ -150,19 +150,15 @@ const INDIGO = 'rgb(110,120,255)', ORANGE = 'rgb(249,115,22)', OFFWHITE = 'rgb(2
 const LOGO_RGB = 'rgb(251,146,60)', STAT_RGB = 'rgb(181,105,43)', PROJ_RGB = 'rgb(56,189,248)', SEP = 'rgb(71,85,105)';
 const DIRTY = 'rgb(251,191,36)', AHEAD = 'rgb(74,222,128)', BEHIND = 'rgb(251,146,60)', DIM = 'rgb(110,125,145)';
 const CW = 12, CH = 26, EW = CW / 8;   // 格宽、行高、小段宽
-const COLS = 88;                        // 演示里的终端宽度（格）
+const GAP = 8;                          // 单位之间的间隔：条长的 0.382 倍
 const INSET = 1 / 12;                   // “矮”色块上下各缩进行高的多少
-// 特写里用的默认宽度；状态栏里的宽度是按终端宽度拉伸出来的
+// 条长分两档，条长 ÷ 条高约为黄金比例的 4 次幂和 5 次幂。特写用小档，状态栏用中档（终端够宽时的样子）
 const BARS = {
   ctx: { w: 13 },
   h5: { w: 15, seg: 3, colors: [VIOLET, INDIGO] },
   d7: { w: 14, seg: 2, colors: [GOLD, ORANGE] },
 };
-// 三个条平分模型单位之外的空间；5H 的宽度取 5 的倍数、7D 取 7 的倍数，这样时间线的每一段都是整数格
-function stretchBars(each) {
-  const s5 = Math.max(3, Math.floor(each / 5)), s7 = Math.max(2, Math.floor(each / 7));
-  return { ctx: { w: Math.max(13, each) }, h5: { ...BARS.h5, w: s5 * 5, seg: s5 }, d7: { ...BARS.d7, w: s7 * 7, seg: s7 } };
-}
+const WIDE = { ctx: { w: 20 }, h5: { ...BARS.h5, w: 20, seg: 4 }, d7: { ...BARS.d7, w: 21, seg: 3 } };
 // 数值换算成小段：和真实脚本一致，1% 至少前进 1 小段，100% 正好填满
 const toE = (pct, W) => pct > 0 ? Math.max(1, Math.round(Math.min(100, pct) * W * 8 / 100)) : 0;
 
@@ -318,7 +314,6 @@ const cacheSquare = () => join([...(state.font ? [badge('TMP', OFFWHITE)] : []),
 
 // ---------- 状态栏 ----------
 const fmtTok = (n) => n >= 1e6 ? `${(n / 1e6).toFixed(1)}M` : `${Math.round(n / 1e3)}K`;
-const cut = (s, max) => (s.length > max ? `${s.slice(0, Math.max(1, max - 1))}…` : s);
 const gitState = (g) => [T(DIRTY, g.dirty ? ` ●${g.dirty}` : ''), T(AHEAD, g.ahead ? ` ↑${g.ahead}` : ''), T(BEHIND, g.behind ? ` ↓${g.behind}` : '')];
 const sameName = (branch, wt) => !!wt && (branch === wt || branch.endsWith(`/${wt}`));
 const line = (parts) => `<div class="cell">${join(parts)[0]}</div>`;
@@ -326,28 +321,33 @@ const line = (parts) => `<div class="cell">${join(parts)[0]}</div>`;
 function screen() {
   const b = (label, color) => (state.font ? badge(label, color) : pad(0));   // 没装字体时不显示徽章
   const badgeW = state.font ? 1 : 0;
-  // 第一行：模型━━缓存、上下文、5H、7D。三个条平分剩下的空间，零头均分到间隔里
+  // 第一行：模型━━缓存、上下文、5H、7D，从左边排起，间隔固定
   const head = join([modelChip(), link(), cacheSquare()]);
-  const B = stretchBars(Math.floor((COLS - head[1] - 9) / 3) - badgeW);
+  const B = WIDE;
   const s5 = speedOf(state.u5, state.r5, state.recent), s7 = speedOf(state.u7, state.r7, null);
   const units = [head, join([b('CTX', GRAY), usageBar(state.ctx, B.ctx)]), join([b('5H', tach(s5)), usageBar(state.u5, B.h5)]), join([b('7D', tach(s7)), usageBar(state.u7, B.d7)])];
-  const free = COLS - units.reduce((a, u) => a + u[1], 0), gap = Math.floor(free / 3);
-  const at = [];
-  const row1 = [];
+  const at = [], row1 = [];
   let x = 0;
   units.forEach((u, i) => {
     at.push(x); row1.push(u); x += u[1];
-    if (i < 3) { const g = gap + (i < free - gap * 3 ? 1 : 0); row1.push(pad(g)); x += g; }
+    if (i < 3) { row1.push(pad(GAP)); x += GAP; }
   });
+  const COLS = x; // 整行的宽度
 
-  // 第二行：拐角线后面是花费、token、速度、会话名；右边是 5H / 7D 的时间线，在各自的用量条正下方
-  const stats = [['cost', (0.18 + state.u5 * 0.052).toFixed(2)], ['tokens', fmtTok(38000 + state.u5 * 9100)], ['speed', `${56 + Math.round(state.u5 * 7) % 19} t/s`]];
-  const row2 = [pad(1), elbow(false)];
-  stats.forEach(([icon, text], i) => { if (i) row2.push(dash(2)); row2.push(chip([icon], STAT_RGB, [T(OFFWHITE, text)])); });
-  const room = at[2] - 2 - join(row2)[1] - 2 - 5;
-  if (room >= 4) row2.push(dash(2), chip(['session'], STAT_RGB, [T(OFFWHITE, cut('hud-dev', room))]));
+  // 第二行：左边是连着模型图标的竖线，右边是 5H / 7D 的时间线，在各自的用量条正下方
+  const row2 = [pad(1), [box(1, rect(CW / 2 - 0.75, 0, 1.5, CH, SEP)), 1]];
   row2.push(pad(at[2] + badgeW - join(row2)[1]), timeLine(state.r5, B.h5));
   row2.push(pad(at[3] + badgeW - join(row2)[1]), timeLine(state.r7, B.d7));
+  // 第三行：拐角线延伸成贯穿全宽的细线，数据块嵌在线上，和第一行上下对应：
+  // 花费在模型下面，token 总量在上下文条下面，速度在 5H 下面；最后一段线逐渐变暗
+  const stats = [['cost', (0.18 + state.u5 * 0.052).toFixed(2)], ['tokens', fmtTok(38000 + state.u5 * 9100)], ['speed', `${56 + Math.round(state.u5 * 7) % 19} t/s`]];
+  const row3 = [pad(1), elbow(false)];
+  stats.forEach(([icon, text], i) => {
+    if (i) row3.push(dash(at[i] - join(row3)[1]));
+    row3.push(chip([icon], STAT_RGB, [T(OFFWHITE, text)]));
+  });
+  const tail = COLS - join(row3)[1];
+  row3.push([`<svg style="width:${tail}ch" viewBox="0 0 100 ${CH}" preserveAspectRatio="none" aria-hidden="true"><defs><linearGradient id="fade"><stop offset="0" stop-color="${SEP}"/><stop offset="1" stop-color="rgb(22,28,40)"/></linearGradient></defs><rect x="0" y="${CH / 2 - 0.75}" width="100" height="1.5" fill="url(#fade)"/></svg>`, tail]);
 
   // 项目区块：项目 ━━ 分支 … ━━ worktree；从当前分支派出去的 worktree 一行一个
   const g = scenes[state.scene][1];
@@ -367,7 +367,7 @@ function screen() {
     parts.push(plain(DIM, ` ${k.ago}`));
     return line(parts);
   });
-  return `<div class="screen" role="img" aria-label="状态栏示意">${line(row1)}${line(row2)}<div class="cell"></div>${line(row4)}${kids.join('')}</div>`;
+  return `<div class="screen" role="img" aria-label="状态栏示意">${line(row1)}${line(row2)}${line(row3)}<div class="cell"></div>${line(row4)}${kids.join('')}</div>`;
 }
 
 // 面板里的特写：单独一根条（徽章 + 用量 + 时间线）
