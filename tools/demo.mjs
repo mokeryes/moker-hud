@@ -56,7 +56,7 @@ title('━━ 每 1% 的变化（自定义字体，上下文与 5H 用量 9% →
 for (let p = 9; p <= 16; p++) process.stdout.write(render({ ctx: p, u5: p, r5: 100 - p, u7: 30, r7: 60 }, true));
 console.log('');
 
-title('━━ 不同的终端宽度：三个条平分模型名之外的宽度；放不下时依次收起 7D、缓存方块、5H ━━');
+title('━━ 不同的终端宽度：条长分两档，再宽也不变长；放不下时依次收起 7D、缓存方块、5H ━━');
 for (const columns of [130, 100, 78, 64, 50, 36]) {
   console.log(`\x1b[38;2;110;125;145m终端 ${columns} 列\x1b[0m`);
   process.stdout.write(render({ ctx: 37, u5: 70, r5: 60, u7: 30, r7: 60, cache: 40 }, true, columns));

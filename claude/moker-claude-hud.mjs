@@ -3,9 +3,9 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import {
-  BADGE_PAD, BOLD, C_AHEAD, C_BEHIND, C_DIM, C_DIRTY, C_MODEL_TEXT, C_SEP, R,
-  badge, burnSpeed, cacheSquare, chip, cleanupState, fg, fmtTokens, fmtUSD, fmtAgo, getGit, getRemainingTimePct, now,
-  parseModelAndVendor, readTranscriptStats, spread, stretchBars, tachColor, timeBar, usageBar, visualWidth,
+  BADGE_PAD, BAR_TIERS, BOLD, C_AHEAD, C_BEHIND, C_DIM, C_DIRTY, C_MODEL_TEXT, C_SEP, R,
+  badge, burnSpeed, cacheSquare, chip, cleanupState, fg, fmtTokens, fmtUSD, fmtAgo, getGit, getRemainingTimePct, lerpRGB, now,
+  parseModelAndVendor, readTranscriptStats, spread, tachColor, timeBar, usageBar, visualWidth,
 } from '../lib/core.mjs';
 
 let raw = '';
@@ -72,24 +72,30 @@ const stats = [
 ].map(([icon, text]) => chip(icon, statRGB, [[C_STAT, text]]));
 cleanupState();
 
-// 会话名：接在速度后面，是第四个数据块
-const sessionName = typeof d.session_name === 'string' ? d.session_name.trim() : '';
 const cut = (text, max) => { const ch = [...text]; return ch.length > max ? `${ch.slice(0, Math.max(1, max - 1)).join('')}…` : text; };
 const CHIP_EXTRA = 5; // 一个块除了文字之外占的格数：图标 3 格 + 文字两边各 1 格
 const dash = (n) => (n > 0 ? `${C_SEP}${'─'.repeat(n)}${R}` : '');
 
-// 第二行的左半边：从模型图标垂下来的拐角线，后面挂着花费、token、速度、会话名四个块，用短线相连。
-// 这一行的右半边是 5H / 7D 的时间线（必须在各自的用量条正下方），所以数据块只能用到 limit 这一列为止：
-// 放不下时先把会话名截短，再去掉会话名，然后从后往前去掉数据块。
-function statsPart(limit) {
+// 第三行：从模型图标垂下来的拐角线向右延伸成一条贯穿全宽的细线，数据块嵌在线上，和第一行上下对应：
+// 花费在模型下面，token 总量在上下文条下面，速度在 5H 下面。最后一段线逐渐变暗，消失在右边缘。
+// 对应的单位收起来了（窄终端）就接在前一块后面；放不下时从后往前去掉数据块。
+// 会话名不显示：Claude Code 自己会把它显示在输入框上。
+const RULE_RGB = [71, 85, 105], RULE_END = [22, 28, 40];
+function statsRow(at, width) {
   const need = (list) => 3 + list.reduce((a, b) => a + visualWidth(b), 0) + 2 * (list.length - 1);
   let shown = stats;
-  while (shown.length && limit > 0 && need(shown) > limit) shown = shown.slice(0, -1);
-  if (sessionName && shown.length === stats.length) {
-    const room = limit > 0 ? limit - need(stats) - 2 - CHIP_EXTRA : Infinity; // 会话名最多能占的格数
-    if (room >= 4) shown = [...shown, chip('session', statRGB, [[C_STAT, cut(sessionName, room)]])];
-  }
-  return `${R} ${C_SEP}└─${R}${shown.join(dash(2))}`;
+  while (shown.length && width > 0 && need(shown) > width) shown = shown.slice(0, -1);
+  let row = `${R} ${C_SEP}└─${R}`, x = 3;
+  shown.forEach((st, i) => {
+    const start = Math.max(i > 0 ? at[i] ?? 0 : 0, x + (i === 0 ? 0 : 2));
+    row += dash(start - x) + st;
+    x = start + visualWidth(st);
+  });
+  // 对齐之后超出了宽度（只在很窄时发生）：改成紧挨着排
+  if (width > 0 && x > width) { row = `${R} ${C_SEP}└─${R}${shown.join(dash(2))}`; x = need(shown); }
+  const tail = Math.max(0, width - x);
+  for (let i = 0; i < tail; i++) row += `${fg(...lerpRGB(RULE_RGB, RULE_END, tail > 1 ? i / (tail - 1) : 1))}─`;
+  return row + R;
 }
 
 // 项目区块。第一行是按逻辑从大到小的一条链 项目 ━━ 分支 ━━ 分支 … ━━ worktree（在额外的 worktree 里才有），整行一种颜色。
@@ -156,21 +162,27 @@ function projectRows(width) {
   return rows;
 }
 
-// 第一行：模型━━缓存、上下文、5H、7D 四个单位。模型单位的宽度是固定的，三个条平分剩下的空间，
-// 单位之间只留一个小间隔；条的宽度取整之后的零头由 spread 均分到间隔里，所以最右的单位始终贴着右边缘。
-// 第二行：左边是数据块，右边是 5H / 7D 的时间线，各自在自己的用量条正下方。
-// 终端放不下时（条已经缩到最小宽度）依次收起 7D、缓存方块、5H。
-const GAP = 3;
+// 第一行：模型━━缓存、上下文、5H、7D 四个单位，从左边排起。
+// 条长分两档（见 core 里的 BAR_TIERS），放得下中档就用中档，否则用小档，单位之间的间隔按档固定；
+// 终端比中档需要的更宽时，多出来的宽度留在右边，条不会再变长。
+// 连小档加固定间隔都放不下：间隔缩到最少 2 格，再不行就依次收起 7D、缓存方块、5H。
+// 第二行：左边是连着模型图标的竖线，右边是 5H / 7D 的时间线，各自在自己的用量条正下方。
+// 第三行是数据块（见 statsRow）。
 function compose(o) {
   const head = o.cache && cacheSeg ? `${modelUnit}${LINK}${cacheSeg}` : modelUnit;
   const shown = o.bars.filter((k) => bars[k]);
-  const n = 1 + shown.length;
-  const B = stretchBars(cols > 0 ? Math.floor((cols - visualWidth(head) - n * GAP) / n) - visualWidth(badge('ctx')) : 0);
-  const units = [head, badge('ctx') + usageBar(ctxPct, B.ctx)];
-  for (const k of shown) units.push(badge(k, tachColor(bars[k].speed)) + usageBar(bars[k].used, B[k]));
-  const { line, at, width } = spread(units, cols > 0 ? cols : 0);
+  const build = (B) => [head, badge('ctx') + usageBar(ctxPct, B.ctx),
+    ...shown.map((k) => badge(k, tachColor(bars[k].speed)) + usageBar(bars[k].used, B[k]))];
+  let B, units, target;
+  for (const tier of BAR_TIERS) {
+    B = tier.bars; units = build(B);
+    target = units.reduce((a, u) => a + visualWidth(u), 0) + tier.gap * (units.length - 1);
+    if (!(cols > 0) || target <= cols) break;
+    target = cols; // 这一档放不下。最后一档（小档）也放不下时，在终端宽度内把间隔缩小
+  }
+  const { line, at, width } = spread(units, target);
   const times = shown.map((k, i) => ({ at: at[2 + i], text: BADGE_PAD + timeBar(bars[k].rem, B[k]) }));
-  return { line, width, times };
+  return { line, width, times, at };
 }
 let layout;
 for (const o of [{ cache: true, bars: ['h5', 'd7'] }, { cache: true, bars: ['h5'] }, { cache: false, bars: ['h5'] }, { cache: false, bars: [] }]) {
@@ -178,13 +190,14 @@ for (const o of [{ cache: true, bars: ['h5', 'd7'] }, { cache: true, bars: ['h5'
   if (!(cols > 0) || layout.width <= cols) break;
 }
 
-const full = cols > 0 ? cols : layout.width;
-// 数据块最多用到第一条时间线之前两格；没有时间线时可以用整行
-let line2 = statsPart(layout.times.length ? layout.times[0].at - 2 : full), x = visualWidth(line2);
+const full = cols > 0 ? Math.min(layout.width, cols) : layout.width; // 数据行的线画到第一行的右端为止
+// 行首先放一个复位码：Claude Code 会去掉每行开头的空格，那样时间线就会整体左移
+let line2 = `${R} ${C_SEP}│${R}`, x = 2;
 for (const t of layout.times) {
   line2 += ' '.repeat(Math.max(0, t.at - x)) + t.text;
   x = t.at + visualWidth(t.text);
 }
+const line3 = statsRow(layout.at, full);
 const proj = projectRows(cols > 0 ? cols : 0);
 // 模型区块和项目区块之间空一行。空行里放一个不可见的字符（盲文空格），免得整行被 Claude Code 当成空行丢掉
-process.stdout.write(`${[layout.line, line2, ...(proj.length ? [`${R}\u2800`, ...proj] : [])].join('\n')}\n`);
+process.stdout.write(`${[layout.line, line2, line3, ...(proj.length ? [`${R}\u2800`, ...proj] : [])].join('\n')}\n`);

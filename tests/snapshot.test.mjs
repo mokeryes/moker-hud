@@ -62,11 +62,11 @@ const SOLID = '';
 const ICON = { cost: '', tokens: '', speed: '', dir: '', branch: '', session: '', worktree: '', both: '' };
 const isTime = (c) => c >= '' && c <= '';
 
-test('第一行铺满终端宽度：三个条平分模型单位之外的空间；时间线在各自的用量条正下方', () => {
-  for (const columns of [80, 100, 137, 200]) {
+test('条长分两档，不随窗口无限变长；间隔固定，整体靠左；时间线在各自的用量条正下方', () => {
+  // [终端列数, 5H 条长, 7D 条长, 间隔, 整行宽度]。中档要 109 列，小档要 81 列；再窄就在终端宽度内把间隔缩小
+  for (const [columns, e5, e7, gap, total] of [[300, 20, 21, 8, 109], [137, 20, 21, 8, 109], [113, 20, 21, 8, 109], [112, 15, 14, 5, 81], [85, 15, 14, 5, 81], [80, 15, 14, null, 76]]) {
     const [l1, l2] = text(run(base(), { columns })).split('\n');
-    const total = columns - MARGIN;                // 留出左右的留白，否则行尾会被截成省略号
-    assert.equal(width(l1), total);
+    assert.equal(width(l1), total, `columns=${columns}`);
     assert.equal(width(l2), total);
     assert.ok(l1.startsWith(' Fable 5.2·M ━━')); // 装了字体：3 格宽的 Claude logo
     const a = [...l1], b = [...l2];
@@ -74,21 +74,14 @@ test('第一行铺满终端宽度：三个条平分模型单位之外的空间�
     // 条的宽度从时间线读出来：时间线的右端和用量条的右端对齐
     const end = (from, to) => { let i = to; while (i > from && !isTime(b[i] ?? ' ')) i--; return i; };
     const w5 = end(col.h5, col.d7 - 1) - col.h5, w7 = end(col.d7, total - 1) - col.d7;
-    assert.equal(col.d7 + w7, total - 1);          // 7D 贴着可用宽度的右边
-    assert.equal(w5 % 5, 0);                       // 5H 分 5 段，每段是整数格
-    assert.equal(w7 % 7, 0);                       // 7D 分 7 段
-    assert.ok(w5 >= 15 && w7 >= 14);
+    assert.deepEqual([w5, w7], [e5, e7], `columns=${columns}`);
+    assert.equal(col.d7 + w7, total - 1);          // 7D 是这一行的最后一个单位
     for (const key of ['h5', 'd7']) assert.ok(!isTime(b[col[key]])); // 徽章下面没有时间线
-    // 间隔很小：多出来的宽度都给了条
-    const gaps = [col.ctx - a.indexOf(B.tmp) - 3, col.d7 - (col.h5 + w5 + 1)];
-    for (const g of gaps) assert.ok(g >= 3 && g <= 10, `columns=${columns} 间隔 ${g}`);
-    // 数据块都在第一条时间线的左边，至少隔两格
-    const firstTime = b.findIndex(isTime);
-    assert.equal(b.slice(firstTime - 2, firstTime).join(''), '  ');
+    if (gap != null) assert.deepEqual([col.ctx - a.indexOf(B.tmp) - 3, col.d7 - (col.h5 + w5 + 1)], [gap, gap]);
+    // 时间线左边只有连着模型图标的竖线
+    assert.equal(b.slice(0, col.h5 + 1).join('').trim(), '│');
+    assert.equal(b[1], '│');
   }
-  // 窗口越宽条越长
-  const wide = [...text(run(base(), { columns: 200 })).split('\n')[0]], narrow = [...text(run(base(), { columns: 100 })).split('\n')[0]];
-  assert.ok(wide.indexOf(B.h5) - wide.indexOf(B.ctx) > narrow.indexOf(B.h5) - narrow.indexOf(B.ctx) + 20);
 });
 
 test('每一行都以转义码开头：否则 Claude Code 会去掉开头的空格；行尾不会被截出省略号', () => {
@@ -109,53 +102,66 @@ test('装了字体：文字后面没有底色（底色是整格高的，会让�
 });
 
 test('留白可以用 MOKER_HUD_MARGIN 调整', () => {
-  const out = execFileSync(process.execPath, [script], {
+  // 110 列：默认留白 4 列，只剩 106 列，放不下中档（要 109 列）；留白设成 0 就放得下
+  const at = (margin) => width(text(execFileSync(process.execPath, [script], {
     input: JSON.stringify(base()), encoding: 'utf8',
-    env: { PATH: process.env.PATH, HOME: tmp, TMPDIR: tmp, MOKER_HUD_FONT: '1', MOKER_HUD_NOW: String(NOW), COLUMNS: '100', MOKER_HUD_MARGIN: '0' },
-  });
-  assert.equal(width(out.split('\n')[0]), 100);
+    env: { PATH: process.env.PATH, HOME: tmp, TMPDIR: tmp, MOKER_HUD_FONT: '1', MOKER_HUD_NOW: String(NOW), COLUMNS: '110', ...(margin == null ? {} : { MOKER_HUD_MARGIN: margin }) },
+  })).split('\n')[0]);
+  assert.equal(at(null), 81);
+  assert.equal(at('0'), 109);
 });
 
-test('一共四行：模型行、数据行、空行、项目行；数据行从模型图标下面的拐角线开始', () => {
+test('一共五行：模型行、时间线行、数据行、空行、项目行', () => {
   for (const input of [base(), base({ rate_limits: undefined })]) {
     const lines = text(run(input)).trimEnd().split('\n');
-    assert.equal(lines.length, 4);
-    assert.ok(lines[1].startsWith(` └─${ICON.cost} 1.23 ──${ICON.tokens} — ──${ICON.speed} — ──${ICON.session} hud-dev `));
-    assert.equal(lines[2], '⠀');             // 空行里是一个不可见的字符，免得整行被丢掉
-    assert.equal(lines[3], `${ICON.dir} demo-project`); // 不是 git 仓库：只有目录名
+    assert.equal(lines.length, 5);
+    assert.ok(lines[1].startsWith(' │'));
+    assert.ok(lines[2].startsWith(` └─${ICON.cost} 1.23 ─`));
+    assert.equal(lines[3], '⠀');             // 空行里是一个不可见的字符，免得整行被丢掉
+    assert.equal(lines[4], `${ICON.dir} demo-project`); // 不是 git 仓库：只有目录名
   }
-  // 会话没起名：没有第四个块
-  assert.ok(!text(run(base({ session_name: undefined }))).includes(ICON.session));
+});
+
+test('数据行和第一行上下对应：token 总量在上下文条下面，速度在 5H 下面；线画到第一行的右端', () => {
+  for (const columns of [80, 100, 137, 200]) {
+    const lines = text(run(base(), { columns })).split('\n');
+    const a = [...lines[0]], c = [...lines[2]];
+    assert.equal(c.length, a.length);
+    assert.equal(c.indexOf(ICON.tokens[0]), a.indexOf(B.ctx));
+    assert.equal(c.indexOf(ICON.speed[0]), a.indexOf(B.h5));
+    assert.equal(c.at(-1), '─');
+  }
+  // 没有会话记录时 token 总量和速度显示 —，块还在
+  assert.ok(text(run(base())).split('\n')[2].includes(`${ICON.tokens} — ─`));
+});
+
+test('会话名不显示（Claude Code 自己会显示在输入框上）', () => {
+  const out = text(run(base({ session_name: 'a-session-name' })));
+  assert.ok(!out.includes('a-session-name') && !out.includes(ICON.session));
 });
 
 test('数据行：有会话记录时显示 token 总量和速度', () => {
   const file = path.join(tmp, 'row3.jsonl');
   const rec = (id, ts, out) => JSON.stringify({ type: 'assistant', timestamp: ts, message: { id, usage: { input_tokens: 1000, output_tokens: out } } });
   fs.writeFileSync(file, `${JSON.stringify({ type: 'user', timestamp: '2026-01-01T00:00:00.000Z' })}\n${rec('m1', '2026-01-01T00:00:10.000Z', 600)}\n`);
-  const l2 = text(run(base({ transcript_path: file, session_id: 'row3' }))).split('\n')[1];
-  assert.ok(l2.includes(`${ICON.tokens} 1.6K `));
-  assert.match(l2, /(\d+ t\/s|—) ──/);
+  const l3 = text(run(base({ transcript_path: file, session_id: 'row3' }))).split('\n')[2];
+  assert.ok(l3.includes(`${ICON.tokens} 1.6K `));
+  assert.match(l3, /(\d+ t\/s|—) ─/);
 });
 
-test('数据行放不下时：先截短会话名，再去掉会话名，然后从后往前去掉数据块；始终不碰到时间线', () => {
-  const long = base({ session_name: 'x'.repeat(300) });
-  const l2 = [...text(run(long, { columns: 120 })).split('\n')[1]];
-  assert.equal(l2.length, 120 - MARGIN);
-  const firstTime = l2.findIndex(isTime);
-  assert.ok(l2.slice(0, firstTime).join('').trimEnd().endsWith('…'));
-  assert.equal(l2.slice(firstTime - 2, firstTime).join(''), '  ');
-  let hadSession = true, hadSpeed = true;
-  for (let columns = 120; columns >= 60; columns--) {
-    const [top, row] = text(run(base(), { columns })).split('\n');
-    if (!top.includes(B.d7)) break;              // 7D 收起之后 5H 右移，数据行能用的宽度反而变大，不在这里比较
-    assert.ok(width(row) <= columns - MARGIN);
-    const session = row.includes(ICON.session), speed = row.includes(ICON.speed);
-    assert.ok(!session || hadSession);           // 去掉之后不会再出现
-    assert.ok(!speed || hadSpeed);
-    assert.ok(speed || !session, `columns=${columns} 会话名应该先于速度去掉`);
-    assert.ok(row.includes(ICON.cost));
-    hadSession = session; hadSpeed = speed;
+test('窄终端的数据行：5H 收起后速度接在前一块后面；再窄就从后往前去掉数据块', () => {
+  let hadSpeed = true, hadTokens = true;
+  for (let columns = 120; columns >= 20; columns--) {
+    const [top, , row] = text(run(base(), { columns })).split('\n');
+    assert.ok(width(row) <= Math.max(columns - MARGIN, 0) || columns - MARGIN < 12, `columns=${columns} 实际 ${width(row)}`);
+    const speed = row.includes(ICON.speed), tokens = row.includes(ICON.tokens);
+    assert.ok(!speed || hadSpeed);               // 去掉之后不会再出现
+    assert.ok(!tokens || hadTokens);
+    assert.ok(tokens || !speed, `columns=${columns} 速度应该先于 token 总量去掉`);
+    if (top.includes(B.h5) && speed) assert.equal([...row].indexOf(ICON.speed[0]), [...top].indexOf(B.h5));
+    hadSpeed = speed; hadTokens = tokens;
   }
+  assert.equal(hadSpeed, false);
 });
 
 test('项目区块：链、同名合并、派出去的 worktree 一行一个', () => {
@@ -179,7 +185,7 @@ test('项目区块：链、同名合并、派出去的 worktree 一行一个', (
   git(repo, 'add', '.gitignore');
   git(repo, 'commit', '-q', '-m', 'ignore');
 
-  const rows = (dir, columns = 120) => text(run(base({ workspace: { current_dir: dir } }), { columns })).trimEnd().split('\n').slice(3).map((l) => l.trimEnd());
+  const rows = (dir, columns = 120) => text(run(base({ workspace: { current_dir: dir } }), { columns })).trimEnd().split('\n').slice(4).map((l) => l.trimEnd());
   // 从会话：main → feat/login，分支和 worktree 同名，合成一块、两个图标；↑2 ↓2 是相对 main 算的
   assert.deepEqual(rows(login), [`${ICON.dir} chain-repo ━━${ICON.branch} main ━━${ICON.both} feat/login ●1 ↑2 ↓2`]);
   // 不同名：worktree 单独一块
@@ -221,12 +227,13 @@ test('窄终端：每一行都不超过终端宽度；依次收起 7D、缓存�
   }
 });
 
-test('不知道终端宽度时：单位之间隔两格，不做取舍', () => {
+test('不知道终端宽度时：用中档，不做取舍', () => {
   const out = text(execFileSync(process.execPath, [script], {
     input: JSON.stringify(base()), encoding: 'utf8',
     env: { PATH: process.env.PATH, HOME: tmp, TMPDIR: tmp, MOKER_HUD_FONT: '1', MOKER_HUD_NOW: String(NOW) },
   }));
-  assert.ok(out.includes(`${B.tmp}${SOLID}${SOLID}  ${B.ctx}`) && out.includes(B.d7));
+  assert.ok(out.includes(`${B.tmp}${SOLID}${SOLID}${' '.repeat(8)}${B.ctx}`) && out.includes(B.d7));
+  assert.equal(width(out.split('\n')[0]), 109);
 });
 
 test('输入为空或不是 JSON 时什么都不输出', () => {
