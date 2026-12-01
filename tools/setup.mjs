@@ -3,7 +3,8 @@
 //
 //   node tools/setup.mjs auto [--terminal 名称]     一条命令做完能自动做的事，输出一份给 agent 读的清单（做了什么、备份在哪、还要用户做什么）
 //   node tools/setup.mjs probe [--terminal 名称]    探测环境，输出 JSON：系统、终端、主字体和它的字符格、已装的 Moker HUD 字体是否对得上
-//   node tools/setup.mjs install                    安装字体，并把两份状态栏脚本接到 Claude Code / agy 的配置目录
+//   node tools/setup.mjs install                    安装字体，并把状态栏脚本接到 Claude Code / agy 的配置目录、把扩展接到 omp 的扩展目录
+//   node tools/setup.mjs omp [--standard]           只把扩展接到 omp（oh-my-pi）的扩展目录；--standard 用标准字符绘制
 //   node tools/setup.mjs font [--terminal 名称]     按终端现在的主字体和行距重新生成字体并安装（换了终端字体之后再跑一次）
 //   node tools/setup.mjs check                      画出自检图样，每一组下面写着正确时应该看到什么
 //
@@ -213,7 +214,7 @@ function probe() {
 }
 
 // ---------- 安装 ----------
-function install(fontFile = FONT_SRC) {
+function install(fontFile = FONT_SRC, standard = false) {
   const dir = userFontDir();
   fs.mkdirSync(dir, { recursive: true });
   if (fontFile) fs.copyFileSync(fontFile, path.join(dir, 'MokerHud.ttf')); // null：已经装着一份对得上的，不去覆盖
@@ -228,6 +229,22 @@ function install(fontFile = FONT_SRC) {
     else fs.symlinkSync(src, dst);
     console.error(`已接好 / linked: ${dst} -> ${src}`);
   }
+  installOmp(standard);
+}
+
+// omp（oh-my-pi）没有状态栏命令，moker-hud 在它那里是一个扩展：在 omp 的扩展目录里放一个转接文件，指向仓库里的扩展。
+// 不用链接：omp 只认 .js / .ts 结尾的文件；用标准字符绘制时还要在加载之前设好 MOKER_HUD_FONT
+function ompShim() { return path.join(HOME, '.omp', 'agent', 'extensions', 'moker-hud.js'); }
+function installOmp(standard) {
+  const dst = ompShim(), src = path.join(ROOT, 'omp', 'moker-omp-hud.mjs');
+  if (!exists(path.join(HOME, '.omp', 'agent'))) { console.error(`跳过（目录不存在）/ skipped, no such directory: ${dst}`); return false; }
+  fs.mkdirSync(path.dirname(dst), { recursive: true });
+  try { if (!/moker-omp-hud/.test(read(dst))) fs.renameSync(dst, `${dst}.bak`); } catch {}
+  const url = JSON.stringify(pathToFileURL(src).href);
+  fs.writeFileSync(dst, `// moker-hud for omp. Written by tools/setup.mjs; edit the file it points to, not this one.\n${
+    standard ? `process.env.MOKER_HUD_FONT ??= '0';\nexport default (await import(${url})).default;\n` : `export { default } from ${url};\n`}`);
+  console.error(`已接好 / linked: ${dst} -> ${src}`);
+  return true;
 }
 
 // ---------- 按终端现在的字体重新生成 ----------
@@ -283,7 +300,7 @@ function auto() {
   } else if (p.route === 'standard-characters') { useStandard = true; warnings.push(p.map.steps); }
   // 已经装着一份、而且和终端的字符格对得上（可能是上次按用户的字体生成的）：留着，不用默认版本去覆盖
   const keep = p.route === 'bundled-font-as-is' && p.hudFont.installed;
-  install(keep ? null : fontFile);
+  install(keep ? null : fontFile, useStandard);
   done.push(keep ? 'The installed font already fits the terminal; kept it. Connected the status line scripts.' : `Installed the font to ${path.join(userFontDir(), 'MokerHud.ttf')} and connected the status line scripts.`);
 
   // 2. 终端配置：只自动改“加一行就行”的文本配置
@@ -331,6 +348,9 @@ function auto() {
     else { backup(as, backups); if (sh(process.execPath, [path.join(HOME, '.gemini', 'antigravity-cli', 'moker-agy-hud.mjs'), '--install'])) done.push(`Set the Antigravity CLI status line in ${as}.`); else warnings.push('Could not set the Antigravity CLI status line; run its script with --install by hand.'); }
   }
 
+  // 5. omp：扩展在 install() 里已经接好，下次启动 omp 就会加载
+  if (exists(ompShim())) done.push(`Connected the omp (oh-my-pi) extension at ${ompShim()}. It loads the next time omp starts and draws below the input box; omp's own status line stays.`);
+
   if (!useStandard && p.terminal) userMustDo.push('After restarting, run in that terminal: node tools/setup.mjs check   and answer its one question. If the answer is no, run: node tools/setup.mjs font   restart, and check once more. If it is still no, use the standard-character drawing (put MOKER_HUD_FONT=0 before the status line command).');
   console.log(JSON.stringify({ scenario, terminal: p.terminal, terminalVerified: p.terminalVerified, mainFont: p.font?.configured ?? null, fontRoute, drawing: useStandard ? 'standard characters' : 'bundled font',
     done, backups, userMustDo, askUser, warnings,
@@ -349,9 +369,9 @@ async function check() {
     '左边的徽章里能看清 5H 两个字，徽章和条等高、紧挨着；条是连续的一整根，格子之间没有竖缝；下面的细线紧贴着条，粗细均匀，分成几段、段与段之间有一个小缺口。',
     'the badge on the left clearly reads 5H, is as tall as the bar and touches it; the bar is one continuous strip with no vertical seams between cells; the thin line below hugs the bar, has an even thickness and is cut into segments with a small notch between them.'));
   q(2, T('三格宽的图标', 'Three-cell icons'), [
-    `  ${fg(251, 146, 60)}\ue11c\ue11d\ue11e${R}   ${fg(66, 133, 244)}\ue146\ue147\ue148${R}`], T(
-    '左边是一个完整的放射状星形，右边是一个完整的四角星；每个图形中间没有竖缝，也没有左右错开。',
-    'on the left one complete starburst, on the right one complete four-pointed star; neither has a vertical seam or halves that are shifted against each other.'));
+    `  ${fg(251, 146, 60)}\ue11c\ue11d\ue11e${R}   ${fg(66, 133, 244)}\ue146\ue147\ue148${R}   ${fg(52, 211, 153)}\ue149\ue14a\ue14b${R}`], T(
+    '左边是一个完整的放射状星形，中间是一个完整的四角星，右边是一个完整的六瓣绳结；每个图形中间没有竖缝，也没有左右错开。',
+    'on the left one complete starburst, in the middle one complete four-pointed star, on the right one complete six-petalled knot; none has a vertical seam or halves that are shifted against each other.'));
   q(3, T('上下两行的色块', 'Blocks in neighbouring rows'), [
     `  ${chip('cost', [181, 105, 43], [[fg(226, 232, 240), '1.23']])}${chip('branch', [56, 189, 248], [[fg(226, 232, 240), 'main']])}`,
     `  ${chip('tokens', [181, 105, 43], [[fg(226, 232, 240), '266K']])}${chip('both', [56, 189, 248], [[fg(226, 232, 240), 'feat/login']])}`], T(
@@ -364,7 +384,8 @@ async function check() {
 
 if (cmd === 'probe') console.log(JSON.stringify(probe(), null, 2));
 else if (cmd === 'install') install();
+else if (cmd === 'omp') { if (!installOmp(process.argv.includes('--standard'))) process.exitCode = 1; }
 else if (cmd === 'font') rebuild();
 else if (cmd === 'auto') auto();
 else if (cmd === 'check') await check();
-else console.log('node tools/setup.mjs auto | probe | install | font | check   [--terminal ghostty|iterm2|kitty|wezterm|alacritty|vscode|windows-terminal|apple-terminal]');
+else console.log('node tools/setup.mjs auto | probe | install | omp | font | check   [--terminal ghostty|iterm2|kitty|wezterm|alacritty|vscode|windows-terminal|apple-terminal]');

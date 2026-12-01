@@ -12,6 +12,8 @@ The bottom block is the project: project, branch after branch, and worktree in o
 
 The picture shows the Claude Code version. The Antigravity CLI version uses the same layout with the Gemini logo as the model icon. It has no TMP square, because Antigravity CLI does not report when the prompt cache expires.
 
+There is also a version for omp (oh-my-pi). It is an omp extension that draws the same layout below the input box; see [INSTALL.md](INSTALL.md#the-omp-version).
+
 To try it yourself, open the [live demo](https://mokeryes.github.io/moker-hud/).
 
 ## Install

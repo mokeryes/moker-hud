@@ -93,6 +93,26 @@ Claude Code 和 Antigravity CLI（agy）的状态栏。两个版本共用同一�
 - 提示缓存方块（`TMP`）：agy 不提供缓存到期时间，所以模型块后面不显示 `TMP` 方块。
 - 5H / 7D 额度：agy 按模型家族分桶传入剩余额度比例（`gemini*` / `3p*`），脚本自动只取当前模型家族的桶并换算为已用百分比。
 
+### omp 版
+
+omp（oh-my-pi）没有状态栏命令，所以在它那里 moker-hud 是一个 omp 扩展（`omp/moker-omp-hud.mjs`）。`auto` 和 `install` 会把它接好：在 `~/.omp/agent/extensions/moker-hud.js` 写一个只有一行、指向这个扩展的文件；只做这一步用 `node tools/setup.mjs omp`（加 `--standard` 改用标准字符绘制）。下次启动 omp 时生效。
+
+- 位置：扩展画在输入框下方。omp 自带的状态栏还在原处，扩展不能替换它。
+- 只留 moker-hud 一处状态显示：安装器不改 omp 的设置。用户想要的话，把下面几行合并进 `~/.omp/agent/config.yml`，重启 omp。一个段都没有时，omp 的状态栏不占行（在 omp 19.4.0 上确认过）；`preset: minimal` 只是让它变短。有子代理或后台任务在跑时，omp 会自己加上徽章，这段时间里那一行会重新出现。
+
+  ```yaml
+  statusLine:
+    preset: custom
+    leftSegments: []
+    rightSegments: []
+    showHookStatus: false
+  ```
+- 输入框：扩展注册了一个叫“Moker HUD”的输入框样式并切换过去：一圈圆角边框，颜色和模型图标一致（GPT 是绿色），左边和下面的状态栏对齐，里面不带 omp 的状态栏。输入框里的光标是终端自己的光标，扩展把它的颜色设成一样的（OSC 12），omp 退出时还给终端（OSC 112）。它不改用户设置里保存的样式。想保留自己的样式和光标颜色，用 `MOKER_HUD_COMPOSER=0` 启动 omp；这时仍然可以在 Appearance → Composer Shape 里选它。更新之后第一次启动，可能还会先画一次 omp 自带的边框。
+- 5H / 7D 额度：取自 omp 对当前模型所在服务商的用量报告，所以只有会报告这两个窗口的订阅登录才有。ChatGPT 订阅只报告周额度，所以只显示 7D 这一根。用 API key 时没有额度条。
+- 提示缓存方块（`TMP`）：不显示。omp 没有把缓存的寿命和到期时间提供给扩展（在 omp 19.4.0 上确认过），而且用 ChatGPT 登录时缓存没有固定的寿命，没有可以倒计时的东西。
+- 花费、token 和速度：花费和 token 总数是 omp 自己的会话统计；速度是最近一条回复的输出 token 数，除以从第一个 token 到结束的用时。
+- 模型图标：装了自带字体时，GPT 模型显示 3 格宽的 OpenAI logo（`U+E149–U+E14B`），没装字体时是 `❂`。
+
 ## 适用范围
 
 自带字体里的字符要正好铺满终端的字符格才好看。这取决于终端、终端的主字体，以及有没有调过行距和字距。所以安装是针对用户环境的一次适配，不是一套固定的步骤。
@@ -228,6 +248,7 @@ uv run --with fonttools --with skia-pathops python3 font/build_font.py --base ~/
 
 - 把 Claude Code / agy 设置里的 `statusLine` 改回原来的值或删掉。
 - 删除两个链接：`~/.claude/moker-claude-hud.mjs` 和 `~/.gemini/antigravity-cli/moker-agy-hud.mjs`。
+- omp：删除 `~/.omp/agent/extensions/moker-hud.js`。
 - 删除字体 `MokerHud.ttf`，去掉终端配置里的 `font-codepoint-map` 那一行。
 - `auto` 改过的文件旁边都有一份第一次改动前的备份，名字是 `原文件名.moker-hud.bak`。
 
@@ -237,11 +258,12 @@ uv run --with fonttools --with skia-pathops python3 font/build_font.py --base ~/
 |---|---|
 | `claude/moker-claude-hud.mjs` | Claude Code 的状态栏脚本 |
 | `agy/moker-agy-hud.mjs` | agy 的状态栏脚本 |
+| `omp/moker-omp-hud.mjs` | omp（oh-my-pi）的扩展 |
 | `lib/core.mjs` | 共用核心模块：整套排版、各种色块和条的画法、模型名、git 和分支关系、会话记录统计 |
-| `font/MokerHud.ttf` | 字体成品（56 个自定义字符，U+E110–U+E148：时间线、徽章、Claude 和 Gemini 的 logo、矮色块和图标块） |
+| `font/MokerHud.ttf` | 字体成品（59 个自定义字符，U+E110–U+E14B：时间线、徽章、Claude、Gemini 和 OpenAI 的 logo、矮色块和图标块） |
 | `font/build_font.py` | 字体生成脚本 |
 | `font/letters.json` | 徽章字母和图标的轮廓（取自 Maple Mono NF CN ExtraBold） |
-| `font/claude-logo.svg`、`font/gemini-logo.svg` | Claude 和 Gemini logo 的轮廓（取自 Simple Icons） |
+| `font/claude-logo.svg`、`font/gemini-logo.svg`、`font/openai-logo.svg` | Claude、Gemini 和 OpenAI logo 的轮廓（取自 Simple Icons） |
 | `font/extract_letters.py` | 从开源字体里提取字母和图标轮廓的脚本 |
 | `font/OFL.txt` | 字体部分的许可证 |
 | `tools/setup.mjs` | 安装与适配工具：`probe`、`install`、`font`、`check` |
@@ -256,4 +278,4 @@ uv run --with fonttools --with skia-pathops python3 font/build_font.py --base ~/
 
 - 代码：[MIT](LICENSE)。
 - 字体（`font/MokerHud.ttf` 和 `font/letters.json`）：[SIL Open Font License 1.1](font/OFL.txt)。徽章里的字母和图标块里的图标，轮廓取自 [Maple Mono](https://github.com/subframe7536/maple-font) 的 NF 版本（其中几个图标来自它自带的 Nerd Fonts 符号），它按 OFL 1.1 授权，由它派生的字体必须沿用同一许可证。
-- Claude 和 Gemini logo 的轮廓取自 [Simple Icons](https://simpleicons.org)（CC0）。logo 本身分别是 Anthropic 和 Google 的商标，这里只用来标示当前模型属于哪一家；本项目和这两家公司没有关联。
+- Claude、Gemini 和 OpenAI logo 的轮廓取自 [Simple Icons](https://simpleicons.org)（CC0；OpenAI 的取自第 13 版）。logo 本身分别是 Anthropic、Google 和 OpenAI 的商标，这里只用来标示当前模型属于哪一家；本项目和这几家公司没有关联。
