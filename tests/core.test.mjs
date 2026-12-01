@@ -350,3 +350,46 @@ test('转速表：重置时刻变了就是新的窗口，即使用量没有变�
   assert.equal(core.resetAtMs(undefined), null);
   process.env.MOKER_HUD_NOW = String(Date.UTC(2026, 0, 1));
 });
+
+test('git：worktree 很多时只跑少量 git 命令，只给会显示的那几个查状态；时间用完就停', { skip: process.platform === 'win32' }, () => {
+  const base = fs.mkdtempSync(path.join(os.tmpdir(), 'moker-hud-wt-')), repo = path.join(base, 'repo');
+  const git = (dir, ...args) => execFileSync('git', ['-C', dir, '-c', 'user.name=t', '-c', 'user.email=t@t', ...args], { stdio: ['ignore', 'pipe', 'ignore'] });
+  fs.mkdirSync(repo);
+  git(repo, 'init', '-q', '-b', 'main');
+  git(repo, 'commit', '-q', '--allow-empty', '-m', 'init');
+  for (let i = 1; i <= 12; i++) git(repo, 'worktree', 'add', '-q', '-b', `feat/wt-${String(i).padStart(2, '0')}`, path.join(base, `wt-${i}`));
+  fs.writeFileSync(path.join(base, 'wt-1', 'a.txt'), 'x');   // 排在最前面的（会显示）有一个没提交的文件
+  fs.writeFileSync(path.join(base, 'wt-12', 'a.txt'), 'x');  // 排在最后面的（不显示）也有
+  git(path.join(base, 'wt-2'), 'commit', '-q', '--allow-empty', '-m', 'more');
+
+  // 把 git 换成一个会记数的壳，数一数一共跑了几次
+  const bin = path.join(base, 'bin'), log = path.join(base, 'calls');
+  fs.mkdirSync(bin);
+  const realGit = execFileSync('sh', ['-c', 'command -v git'], { encoding: 'utf8' }).trim();
+  fs.writeFileSync(path.join(bin, 'git'), `#!/bin/sh\necho x >> "${log}"\nexec "${realGit}" "$@"\n`, { mode: 0o755 });
+  const oldPath = process.env.PATH;
+  process.env.PATH = `${bin}${path.delimiter}${oldPath}`;
+  try {
+    // 新建的可执行文件第一次运行可能很慢（macOS 会先检查它），先空跑一次，免得撞上查询里每条命令的限时
+    execFileSync('git', ['--version'], { stdio: 'ignore' });
+    fs.rmSync(log, { force: true });
+    const calls = () => { try { return fs.readFileSync(log, 'utf8').split('\n').filter(Boolean).length; } catch { return 0; } };
+    // 在主目录里：12 个 worktree 都是从 main 派出去的
+    const main = core.queryGit(repo, Date.now() + 60000);
+    assert.ok(calls() <= 12, `主目录跑了 ${calls()} 次 git`);
+    assert.equal(main.children.length, 12);
+    assert.deepEqual(main.children.slice(0, 3).map((c) => [c.branch, c.dirty, c.ahead]), [['feat/wt-01', 1, 0], ['feat/wt-02', 0, 1], ['feat/wt-03', 0, 0]]);
+    assert.equal(main.children.at(-1).dirty, 0);            // 不显示的不去查
+    assert.ok(main.children.every((c) => c.at > 0));        // 提交时间是一条命令批量问到的，每个都有
+    // 在其中一个 worktree 里：上一层是 main，平级的 worktree 一个都不用算
+    fs.rmSync(log, { force: true });
+    const wt = core.queryGit(path.join(base, 'wt-5'), Date.now() + 60000);
+    assert.ok(calls() <= 8, `worktree 里跑了 ${calls()} 次 git`);
+    assert.deepEqual(wt.chain, ['main', 'feat/wt-05']);
+    assert.equal(wt.children.length, 0);
+    // 时间已经用完：一条 git 都不跑
+    fs.rmSync(log, { force: true });
+    assert.equal(core.queryGit(repo, Date.now() - 1), null);
+    assert.equal(calls(), 0);
+  } finally { process.env.PATH = oldPath; fs.rmSync(base, { recursive: true, force: true }); }
+});
