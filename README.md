@@ -50,7 +50,7 @@ The model logos, the reset-time line, the context / 5H / 7D badges and the icon 
 | Terminal (macOS) | ❌ | It cannot assign a font to characters, so only the simplified drawing is available |
 | kitty | | |
 | WezTerm | | |
-| Tabby | | |
+| Tabby (Windows, with WSL) | ✅ | How to set it up: [Tabby with WSL](docs/tabby-wsl.md) |
 | VS Code terminal | | |
 | Alacritty | | |
 | Windows Terminal | | |
