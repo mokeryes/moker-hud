@@ -38,7 +38,9 @@ export function rateLimitsFromReports(reports, provider, modelId) {
       const priority = model ? (tier ? 1 : 0) : tier ? 3 : 2;
       const id = `${model}\0${tier}`;
       if (!groups.has(id)) groups.set(id, { priority, windows: {} });
-      groups.get(id).windows[key] ??= { used_percentage: used * 100, ...(typeof limit.window?.resetsAt === 'number' ? { resets_at: limit.window.resetsAt } : {}) };
+      // scope：这是哪一份额度（服务商 + 这一条额度的标识），用量历史按它分开记
+      groups.get(id).windows[key] ??= { used_percentage: used * 100, ...(typeof limit.window?.resetsAt === 'number' ? { resets_at: limit.window.resetsAt } : {}),
+        scope: `omp:${report.provider ?? provider ?? ''}:${limit.id ?? key}` };
     }
   }
   const best = [...groups.values()].sort((a, b) => a.priority - b.priority)[0];
@@ -90,7 +92,7 @@ export default function mokerOmpHud(pi) {
   pi.setLabel?.('moker-hud');
   let ctx = null, timer = null;
   const debugFile = process.env.MOKER_HUD_DEBUG; // 设成一个文件路径：每次重画把输入数据写进去，排查用
-  let rateLimits = null, quotaAt = 0, quotaBusy = false;
+  let rateLimits = null, quotaAt = 0, quotaBusy = false, quotaAgain = false, quotaFor = null;
   let speed = 0;
   let accent = fg(71, 85, 105); // 还不知道模型时用状态栏里细线的颜色
   let cursorHex = ''; // 已经设给终端的光标颜色
@@ -106,18 +108,27 @@ export default function mokerOmpHud(pi) {
     try { process.stdout.write(hex ? `\x1b]12;${hex}\x1b\\` : '\x1b]112\x1b\\'); cursorHex = hex; } catch {}
   }
 
+  // 额度是跟着“服务商 + 模型”走的。target() 是现在该显示谁的额度，quotaFor 是手上这份额度是谁的
+  const target = () => `${ctx?.model?.provider ?? ''}\0${ctx?.model?.id ?? ''}`;
   async function refreshQuota(force) {
-    if (!ctx || quotaBusy || (!force && Date.now() - quotaAt < QUOTA_MS)) return;
+    if (!ctx) return;
+    if (quotaBusy) { if (force) quotaAgain = true; return; } // 正在问：记下来，问完再问一次，不能把这次刷新吞掉
+    if (!force && quotaFor === target() && Date.now() - quotaAt < QUOTA_MS) return;
     const usage = ctx.modelRegistry?.authStorage?.usage;
     if (typeof usage?.reports !== 'function') return;
+    // 问之前把目标记下来：等报告回来的时候模型可能已经换了，不能用那时的模型来解释这份报告
+    const provider = ctx.model?.provider, modelId = ctx.model?.id, want = target();
     quotaBusy = true; quotaAt = Date.now();
+    let next = null;
     try {
-      const provider = ctx.model?.provider;
       const reports = await usage.reports(provider ? { provider } : undefined);
-      rateLimits = rateLimitsFromReports(reports, provider, ctx.model?.id);
+      next = rateLimitsFromReports(reports, provider, modelId);
       if (debugFile) try { fs.writeFileSync(`${debugFile}.reports`, JSON.stringify(reports, null, 1)); } catch {}
-    } catch {} finally { quotaBusy = false; }
-    draw();
+    } catch { next = quotaFor === want ? rateLimits : null; } // 没问到：还是同一个目标就留着原来的
+    quotaBusy = false;
+    // 回来得晚了、目标已经换了：这份报告作废
+    if (want === target()) { rateLimits = next; quotaFor = want; draw(); }
+    if (quotaAgain || want !== target()) { quotaAgain = false; refreshQuota(true); }
   }
 
   function draw() {
@@ -128,11 +139,14 @@ export default function mokerOmpHud(pi) {
       const stats = sm?.getUsageStatistics?.();
       const { total, cost } = sessionTotals(stats);
       const cols = process.stdout.columns;
+      // 手上的额度是上一个模型的（刚换了模型）：先不显示，马上去问新的
+      const stale = quotaFor !== null && quotaFor !== target(), limits = stale ? null : rateLimits;
+      if (stale) refreshQuota(true);
       const d = {
         model: { id: model?.id || '', display_name: model?.name || model?.id || 'Model' },
         effort: pi.getThinkingLevel?.() || '',
         context_window: { context_window_size: cu?.contextWindow ?? model?.contextWindow ?? 0, used_percentage: cu?.percent ?? 0 },
-        ...(rateLimits ? { rate_limits: rateLimits } : {}),
+        ...(limits ? { rate_limits: limits } : {}),
         ...(cost != null ? { cost: { total_cost_usd: cost } } : {}),
         session_stats: { total, speed, cost: null, partial: false },
         session_id: sm?.getSessionId?.(),

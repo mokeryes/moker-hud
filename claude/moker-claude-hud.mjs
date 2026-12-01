@@ -10,4 +10,5 @@ if (!raw.trim()) process.exit(0);
 let d;
 try { d = JSON.parse(raw); } catch { process.exit(0); }
 
-process.stdout.write(renderHud(d));
+// 额度是 Claude 账号的：用量历史单独记一份，不和别的宿主混在一起
+process.stdout.write(renderHud({ usage_scope: 'claude', ...d }));

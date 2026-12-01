@@ -86,10 +86,11 @@ if (!d.rate_limits) {
         used_percentage: usedPct,
         resets_at: v.reset_time ?? v.resets_at,
         reset_in_seconds: v.reset_in_seconds,
+        scope: `agy:${k}`, // 用量历史按额度桶分开记
       };
     }
     if (Object.keys(rl).length) d = { ...d, rate_limits: rl };
   }
 }
 
-process.stdout.write(renderHud(d));
+process.stdout.write(renderHud({ usage_scope: 'agy', ...d }));
