@@ -37,6 +37,10 @@
   .term-body { padding:26px 24px 24px; overflow:hidden; }
   .screen { font:20px/26px ui-monospace,"SF Mono",Menlo,Consolas,"Liberation Mono",monospace; display:inline-grid; grid-auto-rows:26px; white-space:pre; color:#cfd6e1; }
   .cell { display:flex; align-items:stretch; height:26px; }
+  /* omp 版的输入框：占三行，边框线在格子正中 */
+  .composer { grid-row:span 3; box-sizing:border-box; margin:13px 0; padding:0 1.5ch; border:1.5px solid var(--c); border-radius:7px; display:flex; align-items:center; color:#e5e5e7; }
+  .composer i { width:1ch; height:24px; background:var(--c); }
+  body.h-omp .panel:nth-child(2) { display:none; }
   .cell > span { overflow:hidden; display:inline-block; }
   .sep { color:#475569; }
   .screen svg { display:block; height:26px; }
@@ -116,6 +120,17 @@
 const GLYPHS = {"letters":{"C":{"bounds":[50,-10,555.7,740],"path":[["moveTo",[[50,351]]],["qCurveTo",[[50,432],[83,574],[157,679],[273,740],[357,740]]],["qCurveTo",[[401,740],[466,723],[511,694],[539,657],[547,636]]],["qCurveTo",[[559,604],[550,549],[526,537]]],["qCurveTo",[[506,527],[453,541],[438,567]]],["qCurveTo",[[428,584],[387,608],[353,608]]],["qCurveTo",[[308,608],[249,563],[214,492],[200,404],[200,361]]],["qCurveTo",[[200,323],[212,240],[245,170],[306,125],[354,125]]],["qCurveTo",[[371,125],[398,130],[420,139],[436,150],[442,156]]],["qCurveTo",[[462,176],[510,174],[527,157]]],["qCurveTo",[[544,140],[554,83],[533,54]]],["qCurveTo",[[520,36],[481,12],[433,-4],[379,-10],[352,-10]]],["qCurveTo",[[261,-10],[144,52],[76,153],[50,283],[50,351]]],["closePath",[]]]},"T":{"bounds":[40,0,560,730],"path":[["moveTo",[[225,595]]],["lineTo",[[108,595]]],["qCurveTo",[[74,595],[40,629],[40,663]]],["qCurveTo",[[40,697],[73,730],[107,730]]],["lineTo",[[493,730]]],["qCurveTo",[[527,730],[560,697],[560,663]]],["qCurveTo",[[560,629],[526,595],[492,595]]],["lineTo",[[375,595]]],["lineTo",[[375,75]]],["qCurveTo",[[375,37],[338,0],[300,0]]],["qCurveTo",[[262,0],[225,37],[225,75]]],["closePath",[]]]},"X":{"bounds":[57.5,-10,542.0,740],"path":[["moveTo",[[208,40]]],["qCurveTo",[[195,15],[158,-10],[129,-10]]],["qCurveTo",[[109,-10],[76,2],[58,27],[57,64],[70,88]]],["lineTo",[[219,377]]],["lineTo",[[83,642]]],["qCurveTo",[[70,666],[71,703],[89,728],[122,740],[142,740]]],["qCurveTo",[[171,740],[207,715],[220,690]]],["lineTo",[[300,535]]],["lineTo",[[380,690]]],["qCurveTo",[[393,715],[429,740],[458,740]]],["qCurveTo",[[478,740],[511,728],[529,704],[529,667],[517,642]]],["lineTo",[[381,377]]],["lineTo",[[530,88]]],["qCurveTo",[[542,63],[542,26],[524,2],[491,-10],[471,-10]]],["qCurveTo",[[442,-10],[404,15],[392,40]]],["lineTo",[[300,219]]],["closePath",[]]]},"5":{"bounds":[64.1,-10,538,730],"path":[["moveTo",[[538,224]]],["qCurveTo",[[538,171],[502,84],[434,23],[337,-10],[276,-10]]],["qCurveTo",[[230,-10],[137,9],[99,28]]],["qCurveTo",[[75,40],[59,90],[73,116]]],["qCurveTo",[[85,139],[135,159],[166,145]]],["qCurveTo",[[189,134],[249,125],[281,125]]],["qCurveTo",[[331,125],[388,176],[388,227]]],["qCurveTo",[[388,254],[364,294],[321,320],[260,333],[223,333]]],["lineTo",[[200,333]]],["qCurveTo",[[149,333],[100,384],[100,435]]],["lineTo",[[100,630]]],["qCurveTo",[[100,681],[149,730],[200,730]]],["lineTo",[[458,730]]],["qCurveTo",[[490,730],[525,695],[525,663]]],["qCurveTo",[[525,631],[490,595],[458,595]]],["lineTo",[[300,595]]],["qCurveTo",[[274,595],[250,570],[250,545]]],["lineTo",[[250,510]]],["qCurveTo",[[250,485],[274,458],[300,458]]],["qCurveTo",[[342,458],[426,438],[495,386],[538,295],[538,224]]],["closePath",[]]]},"H":{"bounds":[66,-10,534,740],"path":[["moveTo",[[384,309]]],["lineTo",[[216,309]]],["lineTo",[[216,65]]],["qCurveTo",[[216,27],[179,-10],[141,-10]]],["qCurveTo",[[103,-10],[66,27],[66,65]]],["lineTo",[[66,665]]],["qCurveTo",[[66,703],[103,740],[141,740]]],["qCurveTo",[[179,740],[216,703],[216,665]]],["lineTo",[[216,449]]],["lineTo",[[384,449]]],["lineTo",[[384,665]]],["qCurveTo",[[384,703],[421,740],[459,740]]],["qCurveTo",[[497,740],[534,703],[534,665]]],["lineTo",[[534,65]]],["qCurveTo",[[534,27],[497,-10],[459,-10]]],["qCurveTo",[[421,-10],[384,27],[384,65]]],["closePath",[]]]},"7":{"bounds":[40,-10,550,730],"path":[["moveTo",[[364,545]]],["qCurveTo",[[368,553],[371,567],[371,572]]],["qCurveTo",[[371,586],[350,595],[328,595]]],["lineTo",[[105,595]]],["qCurveTo",[[72,595],[40,629],[40,662]]],["qCurveTo",[[40,695],[72,730],[105,730]]],["lineTo",[[446,730]]],["qCurveTo",[[499,730],[550,680],[550,631]]],["qCurveTo",[[550,614],[544,588],[539,576]]],["lineTo",[[302,40]]],["qCurveTo",[[291,15],[251,-10],[216,-10]]],["qCurveTo",[[182,-10],[148,14],[148,39]]],["qCurveTo",[[148,50],[154,75],[161,90]]],["closePath",[]]]},"D":{"bounds":[63,0,564,730],"path":[["moveTo",[[153,0]]],["qCurveTo",[[108,0],[63,45],[63,90]]],["lineTo",[[63,640]]],["qCurveTo",[[63,685],[108,730],[153,730]]],["lineTo",[[270,730]]],["qCurveTo",[[356,730],[470,674],[537,576],[564,442],[564,364]]],["qCurveTo",[[564,288],[538,155],[471,57],[357,0],[270,0]]],["closePath",[]],["moveTo",[[213,175]]],["qCurveTo",[[213,155],[233,135],[253,135]]],["lineTo",[[270,135]]],["qCurveTo",[[318,135],[378,177],[410,244],[421,328],[421,370]]],["qCurveTo",[[421,409],[411,490],[379,554],[320,595],[270,595]]],["lineTo",[[253,595]]],["qCurveTo",[[233,595],[213,575],[213,555]]],["closePath",[]]]},"M":{"bounds":[40,-10,560,740],"path":[["moveTo",[[560,60]]],["qCurveTo",[[560,25],[525,-10],[490,-10]]],["qCurveTo",[[455,-10],[420,25],[420,60]]],["lineTo",[[420,560]]],["lineTo",[[372,298]]],["qCurveTo",[[367,269],[330,240],[300,240]]],["qCurveTo",[[270,240],[233,269],[228,298]]],["lineTo",[[180,560]]],["lineTo",[[180,60]]],["qCurveTo",[[180,25],[145,-10],[110,-10]]],["qCurveTo",[[75,-10],[40,25],[40,60]]],["lineTo",[[40,608]]],["qCurveTo",[[40,674],[94,740],[154,740]]],["qCurveTo",[[201,740],[248,700],[256,658]]],["lineTo",[[300,420]]],["lineTo",[[344,658]]],["qCurveTo",[[352,700],[408,740],[452,740]]],["qCurveTo",[[507,740],[560,676],[560,614]]],["closePath",[]]]},"P":{"bounds":[66,-10,570,730],"path":[["moveTo",[[216,286]]],["lineTo",[[216,65]]],["qCurveTo",[[216,27],[178,-10],[140,-10]]],["qCurveTo",[[102,-10],[66,27],[66,65]]],["lineTo",[[66,630]]],["qCurveTo",[[66,681],[115,730],[166,730]]],["lineTo",[[315,730]]],["qCurveTo",[[366,730],[458,702],[529,646],[570,563],[570,509]]],["qCurveTo",[[570,454],[528,371],[458,315],[366,286],[315,286]]],["closePath",[]],["moveTo",[[216,416]]],["lineTo",[[315,416]]],["qCurveTo",[[337,416],[375,427],[404,450],[420,484],[420,508]]],["qCurveTo",[[420,555],[359,600],[315,600]]],["lineTo",[[266,600]]],["qCurveTo",[[241,600],[216,575],[216,550]]],["closePath",[]]]}},"icons":{"cost":{"bounds":[34,-120,576,840],"path":[["moveTo",[[576,194]]],["qCurveTo",[[576,152],[552,86],[508,37],[450,6],[415,0]]],["lineTo",[[415,140]]],["qCurveTo",[[424,143],[435,155],[443,172],[446,193],[446,206]]],["qCurveTo",[[446,224],[429,251],[404,270],[376,282],[364,285]]],["lineTo",[[234,324]]],["qCurveTo",[[195,336],[123,368],[68,416],[34,483],[34,530]]],["qCurveTo",[[34,576],[56,646],[96,695],[151,724],[184,730]]],["lineTo",[[184,590]]],["qCurveTo",[[178,585],[170,574],[165,562],[164,548],[164,540]]],["qCurveTo",[[164,524],[179,502],[200,487],[224,478],[234,475]]],["lineTo",[[364,435]]],["qCurveTo",[[410,421],[487,381],[544,323],[576,245],[576,194]]],["closePath",[]],["moveTo",[[364,231]]],["lineTo",[[364,-55]]],["qCurveTo",[[364,-87],[329,-120],[299,-120]]],["qCurveTo",[[269,-120],[234,-87],[234,-55]]],["lineTo",[[234,269]]],["closePath",[]],["moveTo",[[364,490]]],["lineTo",[[234,530]]],["lineTo",[[234,775]]],["qCurveTo",[[234,807],[269,840],[299,840]]],["qCurveTo",[[329,840],[364,807],[364,775]]],["closePath",[]],["moveTo",[[184,0]]],["qCurveTo",[[153,5],[99,34],[58,73],[34,119],[34,142]]],["qCurveTo",[[34,179],[79,210],[107,210]]],["qCurveTo",[[134,210],[156,187],[160,170]]],["qCurveTo",[[161,166],[166,156],[172,148],[180,142],[184,140]]],["closePath",[]],["moveTo",[[415,730]]],["qCurveTo",[[443,725],[490,699],[525,661],[545,617],[545,594]]],["qCurveTo",[[545,562],[515,531],[490,531]]],["qCurveTo",[[472,531],[456,545],[453,553]]],["qCurveTo",[[452,558],[445,569],[436,579],[423,588],[415,590]]],["closePath",[]]]},"tokens":{"bounds":[65,0,550,730],"path":[["moveTo",[[152,0]]],["qCurveTo",[[108,0],[65,43],[65,87]]],["qCurveTo",[[65,109],[77,147],[91,164]]],["lineTo",[[221,333]]],["qCurveTo",[[236,353],[235,392],[219,412]]],["lineTo",[[92,566]]],["qCurveTo",[[78,583],[65,621],[65,643]]],["qCurveTo",[[65,687],[108,730],[152,730]]],["lineTo",[[483,730]]],["qCurveTo",[[517,730],[550,697],[550,663]]],["qCurveTo",[[550,629],[517,595],[483,595]]],["lineTo",[[297,595]]],["qCurveTo",[[271,595],[263,576],[279,556]]],["lineTo",[[365,452]]],["qCurveTo",[[397,413],[399,335],[369,295]]],["lineTo",[[278,175]]],["qCurveTo",[[263,155],[273,135],[298,135]]],["lineTo",[[482,135]]],["qCurveTo",[[516,135],[550,102],[550,68]]],["qCurveTo",[[550,34],[517,0],[483,0]]],["closePath",[]]]},"speed":{"bounds":[15,40,585,520],"path":[["moveTo",[[420,40]]],["lineTo",[[265,40]]],["lineTo",[[432,280]]],["lineTo",[[265,520]]],["lineTo",[[422,520]]],["lineTo",[[585,280]]],["closePath",[]],["moveTo",[[170,40]]],["lineTo",[[15,40]]],["lineTo",[[182,280]]],["lineTo",[[15,520]]],["lineTo",[[172,520]]],["lineTo",[[335,280]]],["closePath",[]]]},"dir":{"bounds":[0,-44,923.0,764],"path":[["moveTo",[[115,-44]]],["qCurveTo",[[68,-44],[0,24],[0,71]]],["lineTo",[[0,648]]],["qCurveTo",[[0,696],[68,764],[115,764]]],["lineTo",[[346,764]]],["qCurveTo",[[402,764],[438,717]]],["lineTo",[[473,671]]],["qCurveTo",[[490,648],[519,648]]],["lineTo",[[808,648]]],["qCurveTo",[[856,648],[924,580],[923,533]]],["lineTo",[[923,71]]],["qCurveTo",[[924,24],[856,-44],[808,-44]]],["closePath",[]]]},"branch":{"bounds":[90,-270,575.3,970],"path":[["moveTo",[[210,-210]]],["qCurveTo",[[210,-240],[180,-270],[150,-270]]],["qCurveTo",[[120,-270],[90,-240],[90,-210]]],["lineTo",[[90,111]]],["qCurveTo",[[90,156],[134,244],[171,271]]],["lineTo",[[316,379]]],["qCurveTo",[[341,397],[370,442],[370,461]]],["lineTo",[[370,616]]],["qCurveTo",[[370,624],[363,631],[355,631]]],["lineTo",[[320,631]]],["qCurveTo",[[290,631],[281,652],[302,673]]],["lineTo",[[409,780]]],["qCurveTo",[[420,791],[440,791],[451,780]]],["lineTo",[[558,673]]],["qCurveTo",[[579,652],[570,631],[540,631]]],["lineTo",[[505,631]]],["qCurveTo",[[497,631],[490,624],[490,616]]],["lineTo",[[490,451]]],["qCurveTo",[[490,414],[450,339],[418,315]]],["lineTo",[[263,200]]],["qCurveTo",[[237,181],[210,129],[210,100]]],["closePath",[]],["moveTo",[[90,910]]],["qCurveTo",[[90,940],[120,970],[150,970]]],["qCurveTo",[[180,970],[210,940],[210,910]]],["lineTo",[[210,453]]],["lineTo",[[90,364]]],["closePath",[]]]},"session":{"bounds":[0,-26.0,789.0,763],"path":[["moveTo",[[0,677]]],["qCurveTo",[[0,713],[52,763],[87,763]]],["lineTo",[[356,763]]],["qCurveTo",[[405,763],[438,730]]],["lineTo",[[755,412]]],["qCurveTo",[[789,378],[789,282],[755,249]]],["lineTo",[[514,8]]],["qCurveTo",[[480,-26],[384,-26],[351,8]]],["lineTo",[[34,326]]],["qCurveTo",[[0,360],[0,407]]],["closePath",[]],["moveTo",[[202,619]]],["qCurveTo",[[178,618],[144,586],[144,538],[178,504],[226,504],[260,538],[260,586],[226,618],[202,619]]],["closePath",[]]]},"worktree":{"bounds":[0,-102,808,821.0],"path":[["moveTo",[[692,215]]],["qCurveTo",[[704,216],[720,232],[721,244]]],["lineTo",[[721,612]]],["lineTo",[[599,735]]],["lineTo",[[346,735]]],["qCurveTo",[[334,734],[318,718],[317,706]]],["lineTo",[[317,244]]],["qCurveTo",[[318,232],[334,216],[346,215]]],["closePath",[]],["moveTo",[[346,129]]],["qCurveTo",[[298,128],[230,196],[231,244]]],["lineTo",[[231,706]]],["qCurveTo",[[230,754],[298,822],[346,821]]],["lineTo",[[599,821]]],["qCurveTo",[[635,821],[660,796]]],["lineTo",[[782,673]]],["qCurveTo",[[808,647],[808,612]]],["lineTo",[[808,244]]],["qCurveTo",[[808,196],[740,128],[692,129]]],["closePath",[]],["moveTo",[[115,590]]],["lineTo",[[173,590]]],["lineTo",[[173,504]]],["lineTo",[[115,504]]],["qCurveTo",[[103,504],[87,488],[87,475]]],["lineTo",[[87,14]]],["qCurveTo",[[87,2],[103,-14],[115,-15]]],["lineTo",[[462,-15]]],["qCurveTo",[[474,-14],[490,2],[490,14]]],["lineTo",[[490,71]]],["lineTo",[[577,71]]],["lineTo",[[577,14]]],["qCurveTo",[[578,-34],[510,-102],[462,-102]]],["lineTo",[[115,-102]]],["qCurveTo",[[68,-102],[0,-34],[0,14]]],["lineTo",[[0,475]]],["qCurveTo",[[0,522],[68,590],[115,590]]],["closePath",[]]]}}};
 // Claude logo 的轮廓（24x24 的 SVG 路径），和 font/claude-logo.svg 相同
 const LOGO = "m4.7144 15.9555 4.7174-2.6471.079-.2307-.079-.1275h-.2307l-.7893-.0486-2.6956-.0729-2.3375-.0971-2.2646-.1214-.5707-.1215-.5343-.7042.0546-.3522.4797-.3218.686.0608 1.5179.1032 2.2767.1578 1.6514.0972 2.4468.255h.3886l.0546-.1579-.1336-.0971-.1032-.0972L6.973 9.8356l-2.55-1.6879-1.3356-.9714-.7225-.4918-.3643-.4614-.1578-1.0078.6557-.7225.8803.0607.2246.0607.8925.686 1.9064 1.4754 2.4893 1.8336.3643.3035.1457-.1032.0182-.0728-.164-.2733-1.3539-2.4467-1.445-2.4893-.6435-1.032-.17-.6194c-.0607-.255-.1032-.4674-.1032-.7285L6.287.1335 6.6997 0l.9957.1336.419.3642.6192 1.4147 1.0018 2.2282 1.5543 3.0296.4553.8985.2429.8318.091.255h.1579v-.1457l.1275-1.706.2368-2.0947.2307-2.6957.0789-.7589.3764-.9107.7468-.4918.5828.2793.4797.686-.0668.4433-.2853 1.8517-.5586 2.9021-.3643 1.9429h.2125l.2429-.2429.9835-1.3053 1.6514-2.0643.7286-.8196.85-.9046.5464-.4311h1.0321l.759 1.1293-.34 1.1657-1.0625 1.3478-.8804 1.1414-1.2628 1.7-.7893 1.36.0729.1093.1882-.0183 2.8535-.607 1.5421-.2794 1.8396-.3157.8318.3886.091.3946-.3278.8075-1.967.4857-2.3072.4614-3.4364.8136-.0425.0304.0486.0607 1.5482.1457.6618.0364h1.621l3.0175.2247.7892.522.4736.6376-.079.4857-1.2142.6193-1.6393-.3886-3.825-.9107-1.3113-.3279h-.1822v.1093l1.0929 1.0686 2.0035 1.8092 2.5075 2.3314.1275.5768-.3218.4554-.34-.0486-2.2039-1.6575-.85-.7468-1.9246-1.621h-.1275v.17l.4432.6496 2.3436 3.5214.1214 1.0807-.17.3521-.6071.2125-.6679-.1214-1.3721-1.9246L14.38 17.959l-1.1414-1.9428-.1397.079-.674 7.2552-.3156.3703-.7286.2793-.6071-.4614-.3218-.7468.3218-1.4753.3886-1.9246.3157-1.53.2853-1.9004.17-.6314-.0121-.0425-.1397.0182-1.4328 1.9672-2.1796 2.9446-1.7243 1.8456-.4128.164-.7164-.3704.0667-.6618.4008-.5889 2.386-3.0357 1.4389-1.882.929-1.0868-.0062-.1579h-.0546l-6.3385 4.1164-1.1293.1457-.4857-.4554.0608-.7467.2307-.2429 1.9064-1.3114Z";
+// Gemini 和 OpenAI logo 的轮廓，和 font/gemini-logo.svg、font/openai-logo.svg 相同
+const LOGO_GEMINI = "M11.04 19.32Q12 21.51 12 24q0-2.49.93-4.68.96-2.19 2.58-3.81t3.81-2.55Q21.51 12 24 12q-2.49 0-4.68-.93a12.3 12.3 0 0 1-3.81-2.58 12.3 12.3 0 0 1-2.58-3.81Q12 2.49 12 0q0 2.49-.96 4.68-.93 2.19-2.55 3.81a12.3 12.3 0 0 1-3.81 2.58Q2.49 12 0 12q2.49 0 4.68.96 2.19.93 3.81 2.55t2.55 3.81";
+const LOGO_OPENAI = "M22.2819 9.8211a5.9847 5.9847 0 0 0-.5157-4.9108 6.0462 6.0462 0 0 0-6.5098-2.9A6.0651 6.0651 0 0 0 4.9807 4.1818a5.9847 5.9847 0 0 0-3.9977 2.9 6.0462 6.0462 0 0 0 .7427 7.0966 5.98 5.98 0 0 0 .511 4.9107 6.051 6.051 0 0 0 6.5146 2.9001A5.9847 5.9847 0 0 0 13.2599 24a6.0557 6.0557 0 0 0 5.7718-4.2058 5.9894 5.9894 0 0 0 3.9977-2.9001 6.0557 6.0557 0 0 0-.7475-7.0729zm-9.022 12.6081a4.4755 4.4755 0 0 1-2.8764-1.0408l.1419-.0804 4.7783-2.7582a.7948.7948 0 0 0 .3927-.6813v-6.7369l2.02 1.1686a.071.071 0 0 1 .038.052v5.5826a4.504 4.504 0 0 1-4.4945 4.4944zm-9.6607-4.1254a4.4708 4.4708 0 0 1-.5346-3.0137l.142.0852 4.783 2.7582a.7712.7712 0 0 0 .7806 0l5.8428-3.3685v2.3324a.0804.0804 0 0 1-.0332.0615L9.74 19.9502a4.4992 4.4992 0 0 1-6.1408-1.6464zM2.3408 7.8956a4.485 4.485 0 0 1 2.3655-1.9728V11.6a.7664.7664 0 0 0 .3879.6765l5.8144 3.3543-2.0201 1.1685a.0757.0757 0 0 1-.071 0l-4.8303-2.7865A4.504 4.504 0 0 1 2.3408 7.872zm16.5963 3.8558L13.1038 8.364 15.1192 7.2a.0757.0757 0 0 1 .071 0l4.8303 2.7913a4.4944 4.4944 0 0 1-.6765 8.1042v-5.6772a.79.79 0 0 0-.407-.667zm2.0107-3.0231l-.142-.0852-4.7735-2.7818a.7759.7759 0 0 0-.7854 0L9.409 9.2297V6.8974a.0662.0662 0 0 1 .0284-.0615l4.8303-2.7866a4.4992 4.4992 0 0 1 6.6802 4.66zM8.3065 12.863l-2.02-1.1638a.0804.0804 0 0 1-.038-.0567V6.0742a4.4992 4.4992 0 0 1 7.3757-3.4537l-.142.0805L8.704 5.459a.7948.7948 0 0 0-.3927.6813zm1.0976-2.3654l2.602-1.4998 2.6069 1.4998v2.9994l-2.5974 1.4997-2.6067-1.4997Z";
+// 三个版本的差别：模型图标和名称、有没有缓存方块、有哪几根额度条、有没有输入框（?harness=claude|agy|omp）
+const HARNESS = {
+  claude: { logo: LOGO, rgb: [251, 146, 60], sym: '✳', name: 'Fable 5.2', effort: ['M', 'rgb(56,189,248)'], cache: true, bars: ['h5', 'd7'] },
+  agy: { logo: LOGO_GEMINI, rgb: [66, 133, 244], sym: '✦', name: '3 Pro', effort: ['H', 'rgb(255,55,145)'], cache: false, bars: ['h5', 'd7'] },
+  omp: { logo: LOGO_OPENAI, rgb: [52, 211, 153], sym: '❂', name: '6.2 Sol', effort: ['H', 'rgb(255,55,145)'], cache: false, bars: ['d7'], composer: true },
+};
+let H = HARNESS.claude;
+const rgbOf = (c, k = 1) => `rgb(${c.map((v) => Math.round(v * k)).join(',')})`;
 
 // ---------- 颜色与尺寸 ----------
 const STOPS = [[55,140,130],[45,200,150],[163,230,53],[250,204,21],[251,113,36],[255,45,105]];
@@ -126,7 +141,7 @@ const grad = (t) => {
 };
 const VIOLET = 'rgb(192,132,252)', GOLD = 'rgb(251,191,36)', GRAY = 'rgb(148,163,184)', TRACK = 'rgb(36,46,62)';
 const INDIGO = 'rgb(110,120,255)', ORANGE = 'rgb(249,115,22)', OFFWHITE = 'rgb(226,232,240)';
-const LOGO_RGB = 'rgb(251,146,60)', STAT_RGB = 'rgb(181,105,43)', PROJ_RGB = 'rgb(56,189,248)', SEP = 'rgb(71,85,105)';
+const PROJ_RGB = 'rgb(56,189,248)', SEP = 'rgb(71,85,105)';
 const DIRTY = 'rgb(251,191,36)', AHEAD = 'rgb(74,222,128)', BEHIND = 'rgb(251,146,60)', DIM = 'rgb(110,125,145)';
 const CW = 12, CH = 26, EW = CW / 8;   // 格宽、行高、小段宽
 const GAP = 8;                          // 单位之间的间隔：条长的 0.382 倍
@@ -257,13 +272,13 @@ function iconBlock(names, color) {
 }
 // 内容块：图标块 + 正文。标准字符画法里正文有深色底
 const chip = (names, color, parts) => join([iconBlock(names, color), T('', ' '), ...parts.filter((p) => p[1]), T('', ' ')]);
-// 模型块：自带字体画法是橙色的 Claude logo，标准字符画法是橙色块里的 ✳
+// 模型块：自带字体画法是模型厂商的 logo，标准字符画法是同色块里的符号
 function modelChip() {
   const size = 2 * ADV, s = size / 24;
   const head = state.font
-    ? [box(3, `<path d="${LOGO}" fill="${LOGO_RGB}" transform="translate(${1.5 * ADV - size / 2},${CELL_H / 2 - size / 2}) scale(${s})"/>`, `0 0 ${3 * ADV} ${CELL_H}`), 3]
-    : [`<span style="width:3ch;background:${LOGO_RGB};color:rgb(15,23,42);text-align:center">✳</span>`, 3];
-  return join([head, T('', ' '), T('rgb(241,245,249)', 'Fable 5.2', true), T(DIM, '·'), T('rgb(56,189,248)', 'M', true), T('', ' ')]);
+    ? [box(3, `<path d="${H.logo}" fill="${rgbOf(H.rgb)}" transform="translate(${1.5 * ADV - size / 2},${CELL_H / 2 - size / 2}) scale(${s})"/>`, `0 0 ${3 * ADV} ${CELL_H}`), 3]
+    : [`<span style="width:3ch;background:${rgbOf(H.rgb)};color:rgb(15,23,42);text-align:center">${H.sym}</span>`, 3];
+  return join([head, T('', ' '), T('rgb(241,245,249)', H.name, true), T(DIM, '·'), T(H.effort[1], H.effort[0], true), T('', ' ')]);
 }
 
 // 转速表：倍速 = 消耗速度 ÷ 刚好撑到重置的速度。播放时用最近的速度，否则用窗口到目前为止的平均速度
@@ -295,29 +310,31 @@ function screen() {
   const b = (label, color) => (state.font ? badge(label, color) : pad(0));   // 没装字体时不显示徽章
   const badgeW = state.font ? 1 : 0;
   // 第一行：模型━━缓存、上下文、5H、7D，从左边排起，间隔固定
-  const head = join([modelChip(), link(), cacheSquare()]);
+  const head = join(H.cache ? [modelChip(), link(), cacheSquare()] : [modelChip()]);
   const B = WIDE;
-  const s5 = speedOf(state.u5, state.r5, state.recent), s7 = speedOf(state.u7, state.r7, null);
-  const units = [head, join([b('CTX', GRAY), usageBar(state.ctx, B.ctx)]), join([b('5H', tach(s5)), usageBar(state.u5, B.h5)]), join([b('7D', tach(s7)), usageBar(state.u7, B.d7)])];
+  // 额度条：这个版本有哪几根就画哪几根。只有一根时（omp 的周额度），转速表看最近的速度
+  const BAR = { h5: ['5H', state.u5, state.r5, state.recent], d7: ['7D', state.u7, state.r7, H.bars.length === 1 ? state.recent : null] };
+  const units = [head, join([b('CTX', GRAY), usageBar(state.ctx, B.ctx)]),
+    ...H.bars.map((k) => join([b(BAR[k][0], tach(speedOf(BAR[k][1], BAR[k][2], BAR[k][3]))), usageBar(BAR[k][1], B[k])]))];
   const at = [], row1 = [];
   let x = 0;
   units.forEach((u, i) => {
     at.push(x); row1.push(u); x += u[1];
-    if (i < 3) { row1.push(pad(GAP)); x += GAP; }
+    if (i < units.length - 1) { row1.push(pad(GAP)); x += GAP; }
   });
   const COLS = x; // 整行的宽度
 
-  // 第二行：左边是连着模型图标的竖线，右边是 5H / 7D 的时间线，在各自的用量条正下方
+  // 第二行：左边是连着模型图标的竖线，右边是各根额度条的时间线，在各自的用量条正下方
   const row2 = [pad(1), [box(1, rect(CW / 2 - 0.75, 0, 1.5, CH, SEP)), 1]];
-  row2.push(pad(at[2] + badgeW - join(row2)[1]), timeLine(state.r5, B.h5));
-  row2.push(pad(at[3] + badgeW - join(row2)[1]), timeLine(state.r7, B.d7));
+  H.bars.forEach((k, i) => row2.push(pad(at[2 + i] + badgeW - join(row2)[1]), timeLine(BAR[k][2], B[k])));
   // 第三行：拐角线延伸成贯穿全宽的细线，数据块嵌在线上，和第一行上下对应：
   // 花费在模型下面，token 总量在上下文条下面，速度在 5H 下面；最后一段线逐渐变暗
-  const stats = [['cost', (0.18 + state.u5 * 0.052).toFixed(2)], ['tokens', fmtTok(38000 + state.u5 * 9100)], ['speed', `${56 + Math.round(state.u5 * 7) % 19} t/s`]];
+  const used = BAR[H.bars[0]][1]; // 会话数据跟着第一根额度条走
+  const stats = [['cost', (0.18 + used * 0.052).toFixed(2)], ['tokens', fmtTok(38000 + used * 9100)], ['speed', `${56 + Math.round(used * 7) % 19} t/s`]];
   const row3 = [pad(1), elbow(false)];
   stats.forEach(([icon, text], i) => {
     if (i) row3.push(dash(at[i] - join(row3)[1]));
-    row3.push(chip([icon], STAT_RGB, [T(OFFWHITE, text)]));
+    row3.push(chip([icon], rgbOf(H.rgb, 0.72), [T(OFFWHITE, text)]));
   });
   const tail = COLS - join(row3)[1];
   row3.push([`<svg style="width:${tail}ch" viewBox="0 0 100 ${CH}" preserveAspectRatio="none" aria-hidden="true"><defs><linearGradient id="fade"><stop offset="0" stop-color="${SEP}"/><stop offset="1" stop-color="rgb(22,28,40)"/></linearGradient></defs><rect x="0" y="${CH / 2 - 0.75}" width="100" height="1.5" fill="url(#fade)"/></svg>`, tail]);
@@ -340,7 +357,9 @@ function screen() {
     parts.push(plain(DIM, ` ${L(...k.ago)}`));
     return line(parts);
   });
-  return `<div class="screen" role="img" aria-label="${L('状态栏示意', 'Status line mock-up')}">${line(row1)}${line(row2)}${line(row3)}<div class="cell"></div>${line(row4)}${kids.join('')}</div>`;
+  // omp 版：状态栏画在输入框下面，输入框是一圈和模型图标同色的圆角边框，光标也是这个颜色
+  const composer = H.composer ? `<div class="composer" style="width:${COLS}ch;--c:${rgbOf(H.rgb)}"><span>${L('把登录页的超时改成 30 秒', 'make the login timeout 30 seconds')}</span><i></i></div>` : '';
+  return `<div class="screen" role="img" aria-label="${L('状态栏示意', 'Status line mock-up')}">${composer}${line(row1)}${line(row2)}${line(row3)}<div class="cell"></div>${line(row4)}${kids.join('')}</div>`;
 }
 
 // 面板里的特写：单独一根条（徽章 + 用量 + 时间线）
@@ -372,8 +391,8 @@ function texts() {
   $('scenes').innerHTML = Object.entries(scenes).map(([key, [name]]) => `<button data-s="${key}">${L(...name)}</button>`).join('');
   $('modes').innerHTML = `<button data-f="1">${L('自带字体', 'Bundled font')}</button><button data-f="0">${L('标准字符', 'Standard characters')}</button>`;
   for (const [id, label] of Object.entries(ARIA)) $(id).setAttribute('aria-label', L(...label));
-  $('foot').innerHTML = L('图标轮廓取自 <a href="https://github.com/subframe7536/maple-font">Maple Mono</a>（OFL 1.1）。Claude logo 是 Anthropic 的商标。',
-    'Icon outlines are from <a href="https://github.com/subframe7536/maple-font">Maple Mono</a> (OFL 1.1). The Claude logo is a trademark of Anthropic.');
+  $('foot').innerHTML = L('图标轮廓取自 <a href="https://github.com/subframe7536/maple-font">Maple Mono</a>（OFL 1.1）。Claude、Gemini、OpenAI 的 logo 分别是 Anthropic、Google、OpenAI 的商标。',
+    'Icon outlines are from <a href="https://github.com/subframe7536/maple-font">Maple Mono</a> (OFL 1.1). The Claude, Gemini and OpenAI logos are trademarks of Anthropic, Google and OpenAI.');
 }
 
 function render() {
@@ -390,7 +409,7 @@ function render() {
   fit();
   $('cu-ctx').innerHTML = closeup('CTX', GRAY, state.ctx, null, BARS.ctx);
   $('cu-5').innerHTML = closeup('5H', tach(speedOf(state.u5, state.r5, state.recent)), state.u5, state.r5, BARS.h5);
-  $('cu-7').innerHTML = closeup('7D', tach(speedOf(state.u7, state.r7, null)), state.u7, state.r7, BARS.d7);
+  $('cu-7').innerHTML = closeup('7D', tach(speedOf(state.u7, state.r7, H.bars.length === 1 ? state.recent : null)), state.u7, state.r7, BARS.d7);
   fitCloseups();
   for (const [id, u, r] of [['st-5', state.u5, state.r5], ['st-7', state.u7, state.r7]]) {
     const [msg, cls] = pace(Math.round(u), Math.round(r));
@@ -460,7 +479,7 @@ function fitCloseups() {
 window.addEventListener('resize', () => { fit(); fitCloseups(); });
 
 // 网址参数：?ctx=17&u5=42&r5=50&u7=30&r7=60 指定初始数值；cache=40 是提示缓存还剩几分钟；recent=1.5 是 5H 最近的倍速；
-// scene=main|worker|plain 选项目区块的情况；font=0 用标准字符画法；
+// scene=main|worker|plain 选项目区块的情况；font=0 用标准字符画法；harness=claude|agy|omp 选哪个版本；
 // shot=1 只保留状态栏和三根条（tools/make_demo_gif.py 用它来截取 README 里的动图）
 const query = new URLSearchParams(location.search);
 for (const k of keys) if (query.has(k)) state[k] = Math.max(0, Math.min(100, parseFloat(query.get(k)) || 0));
@@ -468,6 +487,7 @@ if (query.has('cache')) state.cache = Math.max(-1, Math.min(60, parseFloat(query
 if (query.has('recent')) state.recent = Math.max(0, parseFloat(query.get('recent')) || 0);
 if (scenes[query.get('scene')]) state.scene = query.get('scene');
 if (query.get('font') === '0') state.font = false;
+if (HARNESS[query.get('harness')]) { H = HARNESS[query.get('harness')]; document.body.classList.add(`h-${query.get('harness')}`); }
 if (query.has('shot')) document.body.classList.add('shot');
 // 语言：?lang=zh / en 指定，否则跟随浏览器
 state.zh = /^zh/i.test(query.get('lang') || navigator.language || '');
