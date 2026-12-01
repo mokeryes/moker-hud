@@ -369,9 +369,9 @@ async function check() {
     '左边的徽章里能看清 5H 两个字，徽章和条等高、紧挨着；条是连续的一整根，格子之间没有竖缝；下面的细线紧贴着条，粗细均匀，分成几段、段与段之间有一个小缺口。',
     'the badge on the left clearly reads 5H, is as tall as the bar and touches it; the bar is one continuous strip with no vertical seams between cells; the thin line below hugs the bar, has an even thickness and is cut into segments with a small notch between them.'));
   q(2, T('三格宽的图标', 'Three-cell icons'), [
-    `  ${fg(251, 146, 60)}\ue11c\ue11d\ue11e${R}   ${fg(66, 133, 244)}\ue146\ue147\ue148${R}   ${fg(52, 211, 153)}\ue149\ue14a\ue14b${R}`], T(
-    '左边是一个完整的放射状星形，中间是一个完整的四角星，右边是一个完整的六瓣绳结；每个图形中间没有竖缝，也没有左右错开。',
-    'on the left one complete starburst, in the middle one complete four-pointed star, on the right one complete six-petalled knot; none has a vertical seam or halves that are shifted against each other.'));
+    `  ${fg(251, 146, 60)}\ue11c\ue11d\ue11e${R}   ${fg(66, 133, 244)}\ue146\ue147\ue148${R}   ${fg(52, 211, 153)}\ue149\ue14a\ue14b${R}   ${fg(226, 232, 240)}\ue14c\ue14d\ue14e${R}`], T(
+    '从左到右是完整的放射状星形、四角星、六瓣绳结、被一道斜线穿过的圆环；每个图形中间没有竖缝，也没有左右错开。',
+    'from left to right a complete starburst, a four-pointed star, a six-petalled knot and a ring crossed by a slash; none has a vertical seam or halves that are shifted against each other.'));
   q(3, T('上下两行的色块', 'Blocks in neighbouring rows'), [
     `  ${chip('cost', [181, 105, 43], [[fg(226, 232, 240), '1.23']])}${chip('branch', [56, 189, 248], [[fg(226, 232, 240), 'main']])}`,
     `  ${chip('tokens', [181, 105, 43], [[fg(226, 232, 240), '266K']])}${chip('both', [56, 189, 248], [[fg(226, 232, 240), 'feat/login']])}`], T(
