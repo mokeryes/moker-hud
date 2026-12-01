@@ -2,19 +2,25 @@
 
 [English](README.md) · 简体中文
 
-Claude Code 和 Antigravity CLI 的状态栏：用量和重置时间一眼看清，精确到 1%。
+用量和重置时间一眼看清，精确到 1%。想自己拖动试试，打开[在线演示](https://mokeryes.github.io/moker-hud/)。
 
-![moker-hud 演示：一个 5 小时窗口里，用量条增长、重置时间线缩短，用得猛时 5H 的徽章变红；下面是项目、分支和派出去的 worktree](docs/demo.gif)
+## Claude Code
 
-上面一块是模型。粗条是用量，条下面的细线是距离重置的剩余时间；用量伸到了细线上方，就是用得比时间走得快。细线分了段：5H 每段 1 小时，7D 每段 1 天，数剩下几段就知道还剩多久。5H 和 7D 的徽章是转速表，颜色越红说明现在烧得越快。TMP 方块的颜色是提示缓存的热度。模型下面挂着本次会话的花费、token 总消耗和输出速度，和上面的条一一对应。
+状态栏。粗条是用量，条下面的细线是距离重置的剩余时间；模型后面的方块是提示缓存的热度。
 
-下面一块是项目：项目、一层层的分支、worktree 连成一条链，带着未提交的文件数和领先、落后的提交数。从当前分支派出去的 worktree 一行一个，不用切过去就能看到每个的进度。
+![Claude Code：一个 5 小时窗口里，用量条增长、重置时间线缩短，用得猛时 5H 的徽章变红；下面是项目、分支和派出去的 worktree](docs/demo.gif)
 
-图里是 Claude Code 版。Antigravity CLI 版采用相同的排法，模型图标换成 Gemini（由于 Antigravity CLI 不提供提示缓存的到期时间，不显示 TMP 方块）。
+## Antigravity CLI
 
-另有 omp（oh-my-pi）版：它是一个 omp 扩展，把同一套排法画在输入框下方，见 [INSTALL.zh-CN.md](INSTALL.zh-CN.md#omp-版)。
+同一套状态栏，模型图标换成 Gemini。不显示提示缓存方块，因为 Antigravity CLI 不提供缓存的到期时间。
 
-想自己拖动试试，打开[在线演示](https://mokeryes.github.io/moker-hud/)。
+![Antigravity CLI：同样的排法，Gemini 图标，没有提示缓存方块](docs/demo-agy.gif)
+
+## omp
+
+omp（oh-my-pi）的扩展，配合 ChatGPT 订阅使用。状态栏画在输入框下方，输入框的颜色和模型图标一致；额度只显示周额度，ChatGPT 订阅只报告这一项。
+
+![omp：绿色边框的输入框，下面是带 OpenAI 图标的状态栏、上下文条和周额度](docs/demo-omp.gif)
 
 ## 安装
 
