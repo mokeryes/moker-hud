@@ -10,6 +10,7 @@ import { execFileSync } from 'node:child_process';
 const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'moker-hud-test-'));
 process.env.TMPDIR = tmp;
 process.env.MOKER_HUD_FONT = '1';
+process.env.MOKER_HUD_LOGOS = ''; // 不受本机彩蛋设置的影响
 process.env.MOKER_HUD_LANG = 'zh';
 process.env.MOKER_HUD_NOW = String(Date.UTC(2026, 0, 1));
 const core = await import('../lib/core.mjs');
@@ -392,4 +393,19 @@ test('git：worktree 很多时只跑少量 git 命令，只给会显示的那几
     assert.equal(core.queryGit(repo, Date.now() - 1), null);
     assert.equal(calls(), 0);
   } finally { process.env.PATH = oldPath; fs.rmSync(base, { recursive: true, force: true }); }
+});
+
+test('彩蛋：给 Gemini 换图标，默认不换，其他厂商不受影响', () => {
+  const gemini = { model: { display_name: 'Gemini 3 Pro (High)' } }, claude = { model: { display_name: 'Fable 5.2' } };
+  assert.equal(parseModelAndVendor(gemini).logoGlyph, '\ue146\ue147\ue148');
+  process.env.MOKER_HUD_LOGOS = 'gemini=nailong';
+  const egg = parseModelAndVendor(gemini);
+  assert.equal(egg.logoGlyph, '\ue14f\ue150\ue151');
+  assert.deepEqual(egg.logoRGB, [245, 200, 80]);
+  assert.equal(egg.shortName, '3 Pro');
+  assert.equal(parseModelAndVendor(claude).logoGlyph, '\ue11c\ue11d\ue11e');
+  process.env.MOKER_HUD_LOGOS = 'gemini=unknown';   // 不认识的名字：照原样
+  assert.equal(parseModelAndVendor(gemini).logoGlyph, '\ue146\ue147\ue148');
+  process.env.MOKER_HUD_LOGOS = '';
+  assert.equal(parseModelAndVendor(gemini).logoGlyph, '\ue146\ue147\ue148');
 });

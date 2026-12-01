@@ -259,6 +259,16 @@ node tools/setup.mjs check
 
 If the terminal was one marked "not tested", ask the user to report the result, working or not, at https://github.com/mokeryes/moker-hud/issues with the terminal, its version, the main font and the output of `probe`. That is how the table at the top gets longer.
 
+## Easter egg
+
+Do this only when the user asks for it by name: they say "奶龙" or "Nailong". Do not offer it otherwise.
+
+```sh
+node tools/setup.mjs logo gemini nailong
+```
+
+Gemini models then show a small yellow figure instead of the Gemini logo. The command records the choice in `~/.config/moker-hud/terminals.json` and reinstalls the fonts of the terminals already set up; the user has to quit the terminal completely and open it again. It shows only in the full drawing. `node tools/setup.mjs logo gemini default` brings the Gemini logo back.
+
 ## When the user changes the terminal font
 
 The font size does not matter. A different font family, line height or letter spacing does: the cell changes. Run
@@ -302,7 +312,7 @@ To force one drawing regardless of the terminal, put `MOKER_HUD_FONT=0` (standar
 | `agy/moker-agy-hud.mjs` | Status line script for agy |
 | `omp/moker-omp-hud.mjs` | Extension for omp (oh-my-pi) |
 | `lib/core.mjs` | Shared core: the whole layout, how blocks and bars are drawn, model names, git and branch relations, transcript statistics |
-| `font/MokerHud.ttf` | The built font (62 custom glyphs, U+E110–U+E14E: time line, badges, Claude, Gemini, OpenAI and Grok logos, short blocks and icon blocks) |
+| `font/MokerHud.ttf` | The built font (65 custom glyphs, U+E110–U+E151: time line, badges, Claude, Gemini, OpenAI and Grok logos, the easter egg, short blocks and icon blocks) |
 | `font/metrics.json` | Cell metrics of common terminal fonts, one entry per prebuilt font |
 | `font/prebuilt/` | The prebuilt fonts for main fonts other than Maple Mono / JetBrains Mono |
 | `font/build_font.py` | Font build script (for maintainers) |
@@ -325,4 +335,4 @@ Code comments and the output of `tools/demo.mjs` are in Chinese.
 
 - Code: [MIT](LICENSE).
 - Font (`font/MokerHud.ttf` and `font/letters.json`): [SIL Open Font License 1.1](font/OFL.txt). The outlines of the badge letters and of the icons in the icon blocks come from the NF edition of [Maple Mono](https://github.com/subframe7536/maple-font) (some of the icons are from the Nerd Fonts symbols it includes). Maple Mono is licensed under OFL 1.1, and fonts derived from it must keep the same license.
-- The outlines of the Claude, Gemini and OpenAI logos come from [Simple Icons](https://simpleicons.org) (CC0; the OpenAI one from version 13); the Grok outline comes from [LobeHub Icons](https://github.com/lobehub/lobe-icons) (MIT). The logos themselves are trademarks of Anthropic, Google, OpenAI and xAI and are used here only to show which company the current model belongs to. This project is not affiliated with any of these companies.
+- The outlines of the Claude, Gemini and OpenAI logos come from [Simple Icons](https://simpleicons.org) (CC0; the OpenAI one from version 13); the Grok outline comes from [LobeHub Icons](https://github.com/lobehub/lobe-icons) (MIT); the outline of the easter egg (`font/nailong-logo.svg`) was traced from the figure in the Google Antigravity logo. The logos themselves are trademarks of Anthropic, Google, OpenAI and xAI and are used here only to show which company the current model belongs to. This project is not affiliated with any of these companies.
