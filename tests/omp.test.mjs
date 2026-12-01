@@ -3,6 +3,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 
 process.env.MOKER_HUD_FONT = '1';
+process.env.MOKER_HUD_LOGOS = ''; // 不受本机彩蛋设置的影响
 process.env.MOKER_HUD_NOW = String(Date.UTC(2026, 0, 1));
 const { rateLimitsFromReports, sessionTotals } = await import('../omp/moker-omp-hud.mjs');
 const { renderHud, visualWidth } = await import('../lib/core.mjs');

@@ -6,6 +6,7 @@
 //   node tools/setup.mjs install                    安装默认字体，并把状态栏脚本接到 Claude Code / agy 的配置目录、把扩展接到 omp 的扩展目录
 //   node tools/setup.mjs omp [--standard]           只把扩展接到 omp（oh-my-pi）的扩展目录；--standard 用标准字符绘制
 //   node tools/setup.mjs standard [--terminal 名称]  让这个终端改用标准字符画法（自检不通过时用）
+//   node tools/setup.mjs logo 厂商 名称|default     彩蛋：给某一家的模型换一个图标（目前只有 gemini nailong），default 换回原来的
 //   node tools/setup.mjs check                      画出自检图样，每一组下面写着正确时应该看到什么
 //
 // 仓库里带着给常见主字体做好的字体（font/metrics.json 列出了每一份的字符格）。安装时量出终端主字体的字符格，
@@ -392,7 +393,30 @@ else if (cmd === 'standard') {
   console.log(`${p.terminal}: 改用标准字符画法 / now uses the standard-character drawing (${remember(p.terminal, null)})`);
 }
 else if (cmd === 'omp') { if (!installOmp(process.argv.includes('--standard'))) process.exitCode = 1; }
+else if (cmd === 'logo') {
+  // 彩蛋：换图标。图标在自带字体里，所以顺便把已经配置过的终端用的字体重新装一遍（旧版本装的字体里没有新图标）
+  // core.mjs 在加载时就决定用不用自带字体，自检要先设好环境变量再加载它，所以这里用到时才加载
+  const { ALT_LOGOS } = await import(pathToFileURL(path.join(ROOT, 'lib', 'core.mjs')).href);
+  const [vendor, name] = rest.filter((x) => !x.startsWith('--'));
+  const known = Object.entries(ALT_LOGOS).flatMap(([v, set]) => Object.keys(set).map((n) => `${v} ${n}`));
+  if (!vendor || !name || (name !== 'default' && !ALT_LOGOS[vendor]?.[name])) {
+    console.error(`用法 / usage: node tools/setup.mjs logo VENDOR NAME|default    可选 / available: ${known.join(', ')}`);
+    process.exit(2);
+  }
+  const config = readConfig() ?? { terminals: {} };
+  config.logos = { ...(config.logos || {}) };
+  if (name === 'default') delete config.logos[vendor]; else config.logos[vendor] = name;
+  const file = writeConfig(config);
+  const dir = userFontDir(), families = new Set(Object.values(config.terminals).map((t) => t?.family).filter(Boolean));
+  if (!families.size && exists(path.join(dir, 'MokerHud.ttf'))) families.add(DEFAULT_VARIANT.family);
+  fs.mkdirSync(dir, { recursive: true });
+  for (const v of VARIANTS.filter((x) => families.has(x.family))) fs.copyFileSync(path.join(ROOT, 'font', v.file), path.join(dir, path.basename(v.file)));
+  if (!MAC && !WIN) sh('fc-cache', ['-f', dir]);
+  console.log(JSON.stringify({ vendor, logo: name, recorded: file, fontsUpdated: [...families],
+    userMustDo: ['Quit the terminal completely and open it again, so that it loads the updated font.'],
+    note: 'It shows only where the bundled font is used; the standard-character drawing keeps its symbol.' }, null, 2));
+}
 else if (cmd === 'font') auto(); // 旧名字：以前是“按主字体重新生成”，现在挑预制字体，和 auto 是一回事
 else if (cmd === 'auto') auto();
 else if (cmd === 'check') await check();
-else console.log('node tools/setup.mjs auto | probe | install | omp | standard | check   [--terminal ghostty|iterm2|kitty|wezterm|tabby|alacritty|vscode|windows-terminal|apple-terminal]');
+else console.log('node tools/setup.mjs auto | probe | install | omp | standard | logo | check   [--terminal ghostty|iterm2|kitty|wezterm|tabby|alacritty|vscode|windows-terminal|apple-terminal]');

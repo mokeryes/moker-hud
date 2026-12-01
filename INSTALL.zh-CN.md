@@ -259,6 +259,16 @@ node tools/setup.mjs check
 
 如果是标着“还没测”的终端，请用户把结果（成不成都行）报告到 https://github.com/mokeryes/moker-hud/issues ，附上终端和它的版本、主字体，以及 `probe` 的输出。上面那张表就是这样变长的。
 
+## 彩蛋
+
+只有用户自己点名要的时候才做：他说了“奶龙”或者“Nailong”。别的时候不要主动介绍。
+
+```sh
+node tools/setup.mjs logo gemini nailong
+```
+
+之后 Gemini 模型的图标从 Gemini logo 换成一个黄色的小人。这条命令把选择记在 `~/.config/moker-hud/terminals.json` 里，并把已经配置过的终端所用的字体重新装一遍；用户需要完全退出终端再打开。只在完整画法下显示。`node tools/setup.mjs logo gemini default` 换回 Gemini logo。
+
 ## 用户换了终端字体之后
 
 字号大小没有影响。换了字体家族、行距或字距就有影响：字符格变了。在那个终端里再运行一次
@@ -302,7 +312,7 @@ uv run --with fonttools --with skia-pathops python3 font/build_font.py --all
 | `agy/moker-agy-hud.mjs` | agy 的状态栏脚本 |
 | `omp/moker-omp-hud.mjs` | omp（oh-my-pi）的扩展 |
 | `lib/core.mjs` | 共用核心模块：整套排版、各种色块和条的画法、模型名、git 和分支关系、会话记录统计 |
-| `font/MokerHud.ttf` | 字体成品（62 个自定义字符，U+E110–U+E14E：时间线、徽章、Claude、Gemini、OpenAI 和 Grok 的 logo、矮色块和图标块） |
+| `font/MokerHud.ttf` | 字体成品（65 个自定义字符，U+E110–U+E151：时间线、徽章、Claude、Gemini、OpenAI 和 Grok 的 logo、彩蛋、矮色块和图标块） |
 | `font/metrics.json` | 常见终端字体的字符格，每一条对应一份预制字体 |
 | `font/prebuilt/` | 给 Maple Mono / JetBrains Mono 以外的主字体预先做好的字体 |
 | `font/build_font.py` | 字体生成脚本（维护者用） |
@@ -323,4 +333,4 @@ uv run --with fonttools --with skia-pathops python3 font/build_font.py --all
 
 - 代码：[MIT](LICENSE)。
 - 字体（`font/MokerHud.ttf` 和 `font/letters.json`）：[SIL Open Font License 1.1](font/OFL.txt)。徽章里的字母和图标块里的图标，轮廓取自 [Maple Mono](https://github.com/subframe7536/maple-font) 的 NF 版本（其中几个图标来自它自带的 Nerd Fonts 符号），它按 OFL 1.1 授权，由它派生的字体必须沿用同一许可证。
-- Claude、Gemini 和 OpenAI logo 的轮廓取自 [Simple Icons](https://simpleicons.org)（CC0；OpenAI 的取自第 13 版）；Grok logo 的轮廓取自 [LobeHub Icons](https://github.com/lobehub/lobe-icons)（MIT）。logo 本身分别是 Anthropic、Google、OpenAI 和 xAI 的商标，这里只用来标示当前模型属于哪一家；本项目和这几家公司没有关联。
+- Claude、Gemini 和 OpenAI logo 的轮廓取自 [Simple Icons](https://simpleicons.org)（CC0；OpenAI 的取自第 13 版）；Grok logo 的轮廓取自 [LobeHub Icons](https://github.com/lobehub/lobe-icons)（MIT）；彩蛋的轮廓（`font/nailong-logo.svg`）是照 Google Antigravity 标志里的那个形象描的。logo 本身分别是 Anthropic、Google、OpenAI 和 xAI 的商标，这里只用来标示当前模型属于哪一家；本项目和这几家公司没有关联。

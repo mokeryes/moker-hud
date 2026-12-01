@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""生成 Moker HUD 字体：状态栏用的 62 个自定义字符。
+"""生成 Moker HUD 字体：状态栏用的 65 个自定义字符。
 
 用法（开发时用；用户安装时不需要运行它，仓库里带着生成好的字体）：
     uv run --with fonttools --with skia-pathops python3 font/build_font.py --all          按 font/metrics.json 生成全部预制字体
@@ -20,9 +20,10 @@
     U+E146–E148   Gemini logo：和 Claude logo 一样大、一样切成三片（agy 版的模型图标）
     U+E149–E14B   OpenAI logo：同上（omp 版用 GPT 模型时的模型图标）
     U+E14C–E14E   Grok logo：同上（omp 版用 Grok 模型时的模型图标）
+    U+E14F–E151   奶龙：彩蛋，可以用它换掉 Gemini logo（node tools/setup.mjs logo gemini nailong），默认不用
 
 Claude、Gemini、OpenAI logo 的轮廓分别来自 font/claude-logo.svg、font/gemini-logo.svg、font/openai-logo.svg（都取自 Simple Icons，CC0）；
-Grok logo 的轮廓来自 font/grok-logo.svg（取自 LobeHub Icons，MIT）。logo 本身分别是 Anthropic、Google、OpenAI 和 xAI 的商标。
+Grok logo 的轮廓来自 font/grok-logo.svg（取自 LobeHub Icons，MIT）。奶龙的轮廓（font/nailong-logo.svg）是照 Google Antigravity 标志里的那个形象描的。logo 本身分别是 Anthropic、Google、OpenAI 和 xAI 的商标。
 
 徽章里的字母和图标块里的图标，轮廓都来自 font/letters.json（取自 Maple Mono ExtraBold，OFL 1.1，见 extract_letters.py），
 所以生成的字体按 OFL 1.1 授权，见 font/OFL.txt。
@@ -55,7 +56,7 @@ BADGES = {0xE118: "CTX", 0xE119: "5H", 0xE11A: "7D", 0xE11B: "TMP"}
 LOGO_BASE = 0xE11C
 LOGO_SIZE = 2.0  # logo 的边长，以字符格的宽度为单位：横跨 3 格，左右各留半格
 # 模型 logo：[起始码位, SVG 文件]。大小、位置、切法都一样，状态栏里可以互换
-LOGOS = [(LOGO_BASE, "claude-logo.svg"), (0xE146, "gemini-logo.svg"), (0xE149, "openai-logo.svg"), (0xE14C, "grok-logo.svg")]
+LOGOS = [(LOGO_BASE, "claude-logo.svg"), (0xE146, "gemini-logo.svg"), (0xE149, "openai-logo.svg"), (0xE14C, "grok-logo.svg"), (0xE14F, "nailong-logo.svg")]
 logo_path = lambda name: re.search(r' d="([^"]+)"', Path(__file__).with_name(name).read_text(encoding="utf8")).group(1)
 
 SHORT_BASE = 0xE120
@@ -205,7 +206,7 @@ def build(m, out, family="Moker HUD"):
         metrics[name] = (adv, lsb)
         cmap[cp] = name
 
-    # 模型 logo（Claude、Gemini、OpenAI、Grok）
+    # 模型 logo（Claude、Gemini、OpenAI、Grok），以及彩蛋（奶龙）
     logo_names = []
     for base, svg in LOGOS:
         for i, glyph in enumerate(logo_glyphs(logo_path(svg), adv, bottom, top)):
@@ -251,10 +252,10 @@ def build(m, out, family="Moker HUD"):
     fb.setupNameTable({
         "familyName": family,
         "styleName": "Regular",
-        "uniqueFontIdentifier": f"{ps}-Regular;1.8",
+        "uniqueFontIdentifier": f"{ps}-Regular;1.9",
         "fullName": f"{family} Regular",
         "psName": f"{ps}-Regular",
-        "version": "Version 1.8",
+        "version": "Version 1.9",
         "copyright": "Copyright 2026 mokeryes. Badge letterforms derived from Maple Mono, " + LETTERS["source"]["copyright"],
         "licenseDescription": "This Font Software is licensed under the SIL Open Font License, Version 1.1.",
         "licenseInfoURL": "https://openfontlicense.org",
