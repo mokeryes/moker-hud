@@ -18,7 +18,7 @@ The same status line with the Gemini logo. It has no prompt cache square, becaus
 
 ## omp
 
-An extension for omp (oh-my-pi), for use with a ChatGPT subscription. It draws the status line below an input box in the colour of the model logo, and shows the weekly limit, the only one a ChatGPT subscription reports.
+An extension for omp (oh-my-pi), for use with a ChatGPT or Grok subscription. It draws the status line below an input box in the colour of the model logo, and shows the weekly limit, the one these subscriptions report.
 
 ![omp: an input box with a green border, and below it the status line with the OpenAI logo, the context bar and the weekly limit](docs/demo-omp.gif)
 

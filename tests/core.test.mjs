@@ -68,6 +68,10 @@ test('模型名带版本号', () => {
   assert.equal(name({ display_name: 'Gemini 4 Argon (Medium)', id: 'gemini-4-argon-medium' }), '4 Argon');
   assert.equal(parseModelAndVendor({ model: { display_name: 'Gemini 3 Pro (High)' } }).logoGlyph, '\ue146\ue147\ue148');
   assert.equal(parseModelAndVendor({ model: { id: 'gpt-6.2-sol', display_name: 'GPT-6.2 Sol' } }).logoGlyph, '\ue149\ue14a\ue14b');
+  const grok = parseModelAndVendor({ model: { id: 'grok-5-fast', display_name: 'Grok 5 Fast' } });
+  assert.equal(grok.logoGlyph, '\ue14c\ue14d\ue14e');
+  assert.equal(grok.shortName, '5 Fast');
+  assert.equal(parseModelAndVendor({ model: { id: 'grok-5', display_name: 'Grok 5' } }).shortName, '5');
 });
 
 test('思考强度', () => {

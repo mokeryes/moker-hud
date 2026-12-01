@@ -107,11 +107,11 @@ omp（oh-my-pi）没有状态栏命令，所以在它那里 moker-hud 是一个 
     rightSegments: []
     showHookStatus: false
   ```
-- 输入框：扩展注册了一个叫“Moker HUD”的输入框样式并切换过去：一圈圆角边框，颜色和模型图标一致（GPT 是绿色），左边和下面的状态栏对齐，里面不带 omp 的状态栏。输入框里的光标是终端自己的光标，扩展把它的颜色设成一样的（OSC 12），omp 退出时还给终端（OSC 112）。它不改用户设置里保存的样式。想保留自己的样式和光标颜色，用 `MOKER_HUD_COMPOSER=0` 启动 omp；这时仍然可以在 Appearance → Composer Shape 里选它。更新之后第一次启动，可能还会先画一次 omp 自带的边框。
-- 5H / 7D 额度：取自 omp 对当前模型所在服务商的用量报告，所以只有会报告这两个窗口的订阅登录才有。ChatGPT 订阅只报告周额度，所以只显示 7D 这一根。用 API key 时没有额度条。
+- 输入框：扩展注册了一个叫“Moker HUD”的输入框样式并切换过去：一圈圆角边框，颜色和模型图标一致（GPT 是绿色，Grok 是白色），左边和下面的状态栏对齐，里面不带 omp 的状态栏。输入框里的光标是终端自己的光标，扩展把它的颜色设成一样的（OSC 12），omp 退出时还给终端（OSC 112）。它不改用户设置里保存的样式。想保留自己的样式和光标颜色，用 `MOKER_HUD_COMPOSER=0` 启动 omp；这时仍然可以在 Appearance → Composer Shape 里选它。更新之后第一次启动，可能还会先画一次 omp 自带的边框。
+- 5H / 7D 额度：取自 omp 对当前模型所在服务商的用量报告，所以只有会报告这两个窗口的订阅登录才有。ChatGPT 订阅只报告周额度，所以只显示 7D 这一根。Grok 订阅（SuperGrok、X Premium）报告的是每周的额度，也画成 7D 这一根；xAI 按月度配额计费的账号没有额度条。用 API key 时没有额度条。
 - 提示缓存方块（`TMP`）：不显示。omp 没有把缓存的寿命和到期时间提供给扩展（在 omp 19.4.0 上确认过），而且用 ChatGPT 登录时缓存没有固定的寿命，没有可以倒计时的东西。
 - 花费、token 和速度：花费和 token 总数是 omp 自己的会话统计；速度是最近一条回复的输出 token 数，除以从第一个 token 到结束的用时。
-- 模型图标：装了自带字体时，GPT 模型显示 3 格宽的 OpenAI logo（`U+E149–U+E14B`），没装字体时是 `❂`。
+- 模型图标：装了自带字体时，GPT 模型显示 3 格宽的 OpenAI logo（`U+E149–U+E14B`），Grok 模型显示 Grok logo（`U+E14C–U+E14E`）；没装字体时分别是 `❂` 和 `◐`。
 
 ## 适用范围
 
@@ -260,10 +260,10 @@ uv run --with fonttools --with skia-pathops python3 font/build_font.py --base ~/
 | `agy/moker-agy-hud.mjs` | agy 的状态栏脚本 |
 | `omp/moker-omp-hud.mjs` | omp（oh-my-pi）的扩展 |
 | `lib/core.mjs` | 共用核心模块：整套排版、各种色块和条的画法、模型名、git 和分支关系、会话记录统计 |
-| `font/MokerHud.ttf` | 字体成品（59 个自定义字符，U+E110–U+E14B：时间线、徽章、Claude、Gemini 和 OpenAI 的 logo、矮色块和图标块） |
+| `font/MokerHud.ttf` | 字体成品（62 个自定义字符，U+E110–U+E14E：时间线、徽章、Claude、Gemini、OpenAI 和 Grok 的 logo、矮色块和图标块） |
 | `font/build_font.py` | 字体生成脚本 |
 | `font/letters.json` | 徽章字母和图标的轮廓（取自 Maple Mono NF CN ExtraBold） |
-| `font/claude-logo.svg`、`font/gemini-logo.svg`、`font/openai-logo.svg` | Claude、Gemini 和 OpenAI logo 的轮廓（取自 Simple Icons） |
+| `font/claude-logo.svg`、`font/gemini-logo.svg`、`font/openai-logo.svg`、`font/grok-logo.svg` | Claude、Gemini、OpenAI 和 Grok logo 的轮廓（前三个取自 Simple Icons，Grok 取自 LobeHub Icons） |
 | `font/extract_letters.py` | 从开源字体里提取字母和图标轮廓的脚本 |
 | `font/OFL.txt` | 字体部分的许可证 |
 | `tools/setup.mjs` | 安装与适配工具：`probe`、`install`、`font`、`check` |
@@ -278,4 +278,4 @@ uv run --with fonttools --with skia-pathops python3 font/build_font.py --base ~/
 
 - 代码：[MIT](LICENSE)。
 - 字体（`font/MokerHud.ttf` 和 `font/letters.json`）：[SIL Open Font License 1.1](font/OFL.txt)。徽章里的字母和图标块里的图标，轮廓取自 [Maple Mono](https://github.com/subframe7536/maple-font) 的 NF 版本（其中几个图标来自它自带的 Nerd Fonts 符号），它按 OFL 1.1 授权，由它派生的字体必须沿用同一许可证。
-- Claude、Gemini 和 OpenAI logo 的轮廓取自 [Simple Icons](https://simpleicons.org)（CC0；OpenAI 的取自第 13 版）。logo 本身分别是 Anthropic、Google 和 OpenAI 的商标，这里只用来标示当前模型属于哪一家；本项目和这几家公司没有关联。
+- Claude、Gemini 和 OpenAI logo 的轮廓取自 [Simple Icons](https://simpleicons.org)（CC0；OpenAI 的取自第 13 版）；Grok logo 的轮廓取自 [LobeHub Icons](https://github.com/lobehub/lobe-icons)（MIT）。logo 本身分别是 Anthropic、Google、OpenAI 和 xAI 的商标，这里只用来标示当前模型属于哪一家；本项目和这几家公司没有关联。

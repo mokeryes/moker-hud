@@ -107,11 +107,11 @@ omp (oh-my-pi) has no status line command, so there moker-hud is an omp extensio
     rightSegments: []
     showHookStatus: false
   ```
-- Input box: the extension registers a composer shape named "Moker HUD" and switches to it: a rounded box in the colour of the model logo (green for GPT), lined up with the status line below, with no status line of omp's in it. The cursor in the box is the terminal's own cursor; the extension sets its colour to match (OSC 12) and gives it back when omp exits (OSC 112). It does not change the shape saved in the user's settings. To keep the user's own shape and cursor colour, start omp with `MOKER_HUD_COMPOSER=0`; the shape can then still be picked under Appearance → Composer Shape. The first start after an update may still draw omp's own box once.
-- 5H / 7D limits: taken from omp's usage reports for the provider of the current model, so they appear only for subscription logins that report such windows. A ChatGPT subscription reports only the weekly limit, so only the 7D bar is shown. With an API key there are no limit bars.
+- Input box: the extension registers a composer shape named "Moker HUD" and switches to it: a rounded box in the colour of the model logo (green for GPT, white for Grok), lined up with the status line below, with no status line of omp's in it. The cursor in the box is the terminal's own cursor; the extension sets its colour to match (OSC 12) and gives it back when omp exits (OSC 112). It does not change the shape saved in the user's settings. To keep the user's own shape and cursor colour, start omp with `MOKER_HUD_COMPOSER=0`; the shape can then still be picked under Appearance → Composer Shape. The first start after an update may still draw omp's own box once.
+- 5H / 7D limits: taken from omp's usage reports for the provider of the current model, so they appear only for subscription logins that report such windows. A ChatGPT subscription reports only the weekly limit, so only the 7D bar is shown. A Grok subscription (SuperGrok, X Premium) reports weekly credits, shown as the 7D bar; accounts that xAI bills by a monthly quota instead have no bar. With an API key there are no limit bars.
 - Prompt cache square (`TMP`): not shown. omp does not give extensions the cache's lifetime or expiry time (checked on omp 19.4.0), and a ChatGPT login has no fixed cache lifetime, so there is nothing to count down.
 - Cost, tokens and speed: cost and total tokens are omp's own session figures; speed is the output tokens of the last reply divided by the time from its first token to its end.
-- Model icon: GPT models show the 3-cell OpenAI logo (`U+E149–U+E14B`) with the bundled font, and `❂` without it.
+- Model icon: with the bundled font, GPT models show the 3-cell OpenAI logo (`U+E149–U+E14B`) and Grok models the Grok logo (`U+E14C–U+E14E`); without it they fall back to `❂` and `◐`.
 
 ## Where it works
 
@@ -260,10 +260,10 @@ If the font is installed but the terminal cannot use it, force this with an envi
 | `agy/moker-agy-hud.mjs` | Status line script for agy |
 | `omp/moker-omp-hud.mjs` | Extension for omp (oh-my-pi) |
 | `lib/core.mjs` | Shared core: the whole layout, how blocks and bars are drawn, model names, git and branch relations, transcript statistics |
-| `font/MokerHud.ttf` | The built font (59 custom glyphs, U+E110–U+E14B: time line, badges, Claude, Gemini and OpenAI logos, short blocks and icon blocks) |
+| `font/MokerHud.ttf` | The built font (62 custom glyphs, U+E110–U+E14E: time line, badges, Claude, Gemini, OpenAI and Grok logos, short blocks and icon blocks) |
 | `font/build_font.py` | Font build script |
 | `font/letters.json` | Outlines of the badge letters and icons (taken from Maple Mono NF CN ExtraBold) |
-| `font/claude-logo.svg`, `font/gemini-logo.svg`, `font/openai-logo.svg` | Outlines of the Claude, Gemini and OpenAI logos (from Simple Icons) |
+| `font/claude-logo.svg`, `font/gemini-logo.svg`, `font/openai-logo.svg`, `font/grok-logo.svg` | Outlines of the Claude, Gemini, OpenAI and Grok logos (the first three from Simple Icons, Grok from LobeHub Icons) |
 | `font/extract_letters.py` | Script that extracts letter and icon outlines from the open-source font |
 | `font/OFL.txt` | License of the font |
 | `tools/setup.mjs` | Install and adaptation tool: `probe`, `install`, `font`, `check` |
@@ -280,4 +280,4 @@ Code comments and the output of `tools/demo.mjs` are in Chinese.
 
 - Code: [MIT](LICENSE).
 - Font (`font/MokerHud.ttf` and `font/letters.json`): [SIL Open Font License 1.1](font/OFL.txt). The outlines of the badge letters and of the icons in the icon blocks come from the NF edition of [Maple Mono](https://github.com/subframe7536/maple-font) (some of the icons are from the Nerd Fonts symbols it includes). Maple Mono is licensed under OFL 1.1, and fonts derived from it must keep the same license.
-- The outlines of the Claude, Gemini and OpenAI logos come from [Simple Icons](https://simpleicons.org) (CC0; the OpenAI one from version 13). The logos themselves are trademarks of Anthropic, Google and OpenAI and are used here only to show which company the current model belongs to. This project is not affiliated with any of these companies.
+- The outlines of the Claude, Gemini and OpenAI logos come from [Simple Icons](https://simpleicons.org) (CC0; the OpenAI one from version 13); the Grok outline comes from [LobeHub Icons](https://github.com/lobehub/lobe-icons) (MIT). The logos themselves are trademarks of Anthropic, Google, OpenAI and xAI and are used here only to show which company the current model belongs to. This project is not affiliated with any of these companies.

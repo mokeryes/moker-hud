@@ -1,7 +1,7 @@
 // moker-omp-hud —— oh-my-pi (omp) 版。omp 没有“状态栏命令”，所以这是一个 omp 扩展：
 // 从 omp 的扩展接口里取模型、上下文、订阅额度和会话数据，拼成和 Claude Code 一样的输入交给 renderHud，
 // 再作为挂件显示在输入框下方（omp 自带的状态栏扩展不能替换，要隐藏它见 INSTALL）。
-// 另外注册一个输入框样式：一圈圆角边框，颜色跟模型图标一致（GPT 是绿色，Claude 是橙色……）。
+// 另外注册一个输入框样式：一圈圆角边框，颜色跟模型图标一致（GPT 是绿色，Grok 是白色……）。
 import fs from 'node:fs';
 import { R, fg, parseModelAndVendor, renderHud } from '../lib/core.mjs';
 
@@ -18,7 +18,7 @@ const lower = (x) => (typeof x === 'string' && x.trim() ? x.trim().toLowerCase()
 function windowKey(limit) {
   const id = limit.scope?.windowId ?? limit.window?.id, ms = limit.window?.durationMs;
   if (id === '5h') return 'h5';
-  if (id === '7d') return 'd7';
+  if (id === '7d' || id === '1w') return 'd7';
   if (typeof ms === 'number') for (const [k, sec] of Object.entries(WINDOW_SEC)) if (Math.abs(ms - sec * 1000) <= 60_000) return k;
   return null;
 }
@@ -94,6 +94,7 @@ export default function mokerOmpHud(pi) {
   let speed = 0;
   let accent = fg(71, 85, 105); // 还不知道模型时用状态栏里细线的颜色
   let cursorHex = ''; // 已经设给终端的光标颜色
+  let shaped = false; // 输入框样式已经切换过去了
   // 输入框样式：注册之后出现在 omp 的 Appearance → Composer Shape 里；默认直接用上，MOKER_HUD_COMPOSER=0 则只注册不启用
   const useShape = process.env.MOKER_HUD_COMPOSER !== '0';
   try { pi.registerComposerShape(composerShape(() => accent)); } catch (e) { if (debugFile) try { fs.writeFileSync(`${debugFile}.shape-error`, String(e?.stack || e)); } catch {} }
@@ -140,8 +141,13 @@ export default function mokerOmpHud(pi) {
       };
       if (debugFile) try { fs.writeFileSync(debugFile, JSON.stringify({ d, stats }, null, 1)); } catch {}
       const rgb = parseModelAndVendor(d).logoRGB;
+      const changed = accent !== fg(...rgb);
       accent = fg(...rgb);
-      if (useShape) setCursor(rgb);
+      if (useShape) {
+        setCursor(rgb);
+        // 颜色变了（刚知道模型，或者换了模型）：输入框不会自己重画，重新设一次样式让它用新颜色画
+        if (changed && shaped) try { ctx.ui.composer?.setShape(undefined); ctx.ui.composer?.setShape(SHAPE_ID); } catch {}
+      }
       // 最后那个换行去掉；盲文空格那一行是 renderHud 给会丢空行的宿主准备的，这里原样保留
       ctx.ui.setWidget(KEY, renderHud(d).replace(/\n$/, '').split('\n'), { placement: 'belowEditor' });
     } catch (e) {
@@ -156,8 +162,9 @@ export default function mokerOmpHud(pi) {
     attach(c);
     // 接着上次的会话继续时，速度先取记录里最近一条够长的回复的
     try { for (const entry of c.sessionManager.getBranch()) { const v = replySpeed(entry?.message); if (v) speed = v; } } catch {}
-    if (useShape) try { c.ui.composer?.setShape(SHAPE_ID); } catch {}
-    draw(); refreshQuota(true);
+    draw(); // 先画一次状态栏：这一步会定下模型的颜色，输入框第一次画出来就是对的
+    if (useShape) try { c.ui.composer?.setShape(SHAPE_ID); shaped = true; } catch {}
+    refreshQuota(true);
     if (!timer && c?.mode === 'tui') {
       timer = setInterval(() => { draw(); refreshQuota(false); }, TICK_MS);
       timer.unref?.();

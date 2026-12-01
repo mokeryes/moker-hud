@@ -82,3 +82,17 @@ test('omp 输入框样式：每一行正好占满宽度，边框用给定的颜�
     assert.ok(shape.row({ ...rowCx, imeSafeCursorTail: true })[0].endsWith(text));
   }
 });
+
+test('omp 用量报告：xAI 的周额度（窗口标识 1w）算作 7 天窗口，取排在最前面的总额度', () => {
+  const week = { id: '1w', label: 'Weekly', durationMs: 7 * 86400e3, resetsAt: 1767500000000 };
+  const scope = { provider: 'xai-oauth', windowId: '1w', shared: true };
+  const reports = [{ provider: 'xai-oauth', limits: [
+    { id: 'xai-oauth:credits:1w', scope, window: week, amount: { usedFraction: 0.18, unit: 'percent' } },
+    { id: 'xai-oauth:product:grokbuild:1w', scope, window: week, amount: { usedFraction: 0.9, unit: 'percent' } },
+    { id: 'xai-oauth:on-demand', scope: { provider: 'xai-oauth' }, amount: { used: 10, limit: 50, usedFraction: 0.2, unit: 'usd' } },
+  ] }];
+  assert.deepEqual(rateLimitsFromReports(reports, 'xai-oauth', 'grok-5'), { seven_day: { used_percentage: 18, resets_at: 1767500000000 } });
+  // 没有时长、只有标识时也认得
+  const idOnly = [{ provider: 'xai-oauth', limits: [{ id: 'x', scope, window: { id: '1w' }, amount: { usedFraction: 0.5, unit: 'percent' } }] }];
+  assert.deepEqual(rateLimitsFromReports(idOnly, 'xai-oauth', 'grok-5'), { seven_day: { used_percentage: 50 } });
+});
