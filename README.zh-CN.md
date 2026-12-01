@@ -54,7 +54,7 @@ moker-hud 里的模型 logo、重置时间线、上下文 / 5H / 7D 徽章和图
 | 终端（macOS 自带） | ❌ | 不能给字符指定字体，只能用简化画法, 易出现乱码 |
 | kitty | | |
 | WezTerm | | |
-| Tabby | | |
+| Tabby（Windows，WSL） | ✅ | 配置方法：[在 Tabby 加 WSL 里配置](docs/tabby-wsl.zh-CN.md) |
 | VS Code 终端 | | |
 | Alacritty | | |
 | Windows Terminal | | |

@@ -126,7 +126,7 @@ The status line has two drawings. The full one uses a small font that ships with
 | Terminal (macOS) | Tested | Simplified: it cannot assign a font to a range of characters |
 | kitty | Not tested yet | |
 | WezTerm | Not tested yet | |
-| Tabby | Not tested yet | |
+| Tabby (Windows, with WSL) | Tested | Full. Set up by hand: [docs/tabby-wsl.md](docs/tabby-wsl.md) |
 | VS Code terminal | Not tested yet | |
 | Alacritty | Not tested yet | Simplified: it cannot assign a font to a range of characters |
 | Windows Terminal | Not tested yet | |

@@ -126,7 +126,7 @@ omp（oh-my-pi）没有状态栏命令，所以在它那里 moker-hud 是一个 
 | 终端（macOS 自带） | 测过 | 简化：它不能把一段字符交给指定的字体 |
 | kitty | 还没测 | |
 | WezTerm | 还没测 | |
-| Tabby | 还没测 | |
+| Tabby（Windows，WSL） | 测过 | 完整。手动配置：[docs/tabby-wsl.zh-CN.md](docs/tabby-wsl.zh-CN.md) |
 | VS Code 终端 | 还没测 | |
 | Alacritty | 还没测 | 简化：它不能把一段字符交给指定的字体 |
 | Windows Terminal | 还没测 | |
