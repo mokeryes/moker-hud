@@ -2,25 +2,93 @@
 
 [English](README.md) · 简体中文
 
-用量和重置时间一眼看清，精确到 1%。想自己拖动试试，打开[在线演示](https://mokeryes.github.io/moker-hud/)。
+给编程 agent 用的状态栏：用量和重置时间一眼看清，精确到 1%。
 
-## Claude Code
+## 效果
 
-状态栏。粗条是用量，条下面的细线是距离重置的剩余时间；模型后面的方块是提示缓存的热度。
+粗条是用量，条下面的细线是距离重置的剩余时间；用量伸到了细线上方，就是用得比时间走得快。模型下面挂着本次会话的花费、token 总消耗和输出速度；再往下是项目、分支和派出去的 worktree, 如果分支名和 worktree 同名, 则合并展示.
+
+[MokerHud 在线演示](https://mokeryes.github.io/moker-hud/)。
+
+**Claude Code**
 
 ![Claude Code：一个 5 小时窗口里，用量条增长、重置时间线缩短，用得猛时 5H 的徽章变红；下面是项目、分支和派出去的 worktree](docs/demo.gif)
 
-## Antigravity CLI
-
-同一套状态栏，模型图标换成 Gemini。不显示提示缓存方块，因为 Antigravity CLI 不提供缓存的到期时间。
+**Antigravity CLI**
 
 ![Antigravity CLI：同样的排法，Gemini 图标，没有提示缓存方块](docs/demo-agy.gif)
 
-## omp
+**omp，ChatGPT 订阅**
 
-omp（oh-my-pi）的扩展，配合 ChatGPT 或 Grok 订阅使用。状态栏画在输入框下方，输入框的颜色和模型图标一致；额度只显示周额度，这两种订阅报告的都是这一项。
+![omp 加 ChatGPT：绿色边框的输入框，下面是带 OpenAI 图标的状态栏、上下文条和周额度](docs/demo-omp.gif)
 
-![omp：绿色边框的输入框，下面是带 OpenAI 图标的状态栏、上下文条和周额度](docs/demo-omp.gif)
+**omp，Grok 订阅**
+
+![omp 加 Grok：同样的排法，白色边框的输入框和 Grok 图标](docs/demo-omp-grok.gif)
+
+## 为什么要适配字体
+
+moker-hud 里的模型 logo、重置时间线、上下文 / 5H / 7D 徽章和图标块都是自己设计的字符，放在一个专用的字体里，终端要配上这个字体才能显示它们。
+
+这些字符必须正好铺满终端的字符格，而字符格的大小由终端的主字体决定，每种字体都不一样。
+
+为了安装方便，本项目提前做好了一些搭配使用的字体文件。
+
+## Harness 适配
+
+| Harness | 账号 | 形式 | 显示的额度 |
+|---|---|---|---|
+| Claude Code | Claude 订阅 | 状态栏 | 5 小时、7 天、提示缓存 |
+| Antigravity CLI | Google AI 订阅 | 状态栏 | 5 小时、7 天 |
+| omp（oh-my-pi） | ChatGPT 订阅 | 扩展，带一个和模型图标同色的输入框 | 周额度 |
+| omp（oh-my-pi） | Grok 订阅 | 扩展，带一个和模型图标同色的输入框 | 周额度 |
+
+## 终端适配
+
+✅ 测试过，效果好；❌ 测试过，效果不好；留空是还没测。
+
+| 终端 | 测试 | 说明 |
+|---|---|---|
+| Ghostty（macOS） | ✅ | |
+| iTerm2（macOS） | ✅ | 有一项设置要手动做：[在 iTerm2 里配置](docs/iterm2.zh-CN.md) |
+| 终端（macOS 自带） | ❌ | 不能给字符指定字体，只能用简化画法, 易出现乱码 |
+| kitty | | |
+| WezTerm | | |
+| Tabby | | |
+| VS Code 终端 | | |
+| Alacritty | | |
+| Windows Terminal | | |
+
+## 字体
+
+不同的终端字体需要搭配相应的 moker-hud 字体使用.
+
+| 终端的主字体 | moker-hud 字体 |
+|---|---|
+| Maple Mono、JetBrains Mono | `Moker HUD` |
+| Monaco | `Moker HUD Monaco` |
+| Menlo、DejaVu Sans Mono、Hack | `Moker HUD Menlo` |
+| SF Mono | `Moker HUD SF Mono` |
+| Fira Code | `Moker HUD Fira Code` |
+| Fira Code（Google Fonts 上的版本） | `Moker HUD Fira Code GF` |
+| Fira Mono | `Moker HUD Fira Mono` |
+| Cascadia Code、Cascadia Mono | `Moker HUD Cascadia` |
+| Source Code Pro | `Moker HUD Source Code Pro` |
+| IBM Plex Mono | `Moker HUD IBM Plex Mono` |
+| Roboto Mono | `Moker HUD Roboto Mono` |
+| Iosevka | `Moker HUD Iosevka` |
+| Ubuntu Mono | `Moker HUD Ubuntu Mono` |
+| Inconsolata | `Moker HUD Inconsolata` |
+| Courier New、Cousine | `Moker HUD Courier New` |
+| Google Sans Code | `Moker HUD Google Sans Code` |
+| Geist Mono | `Moker HUD Geist Mono` |
+| Meslo LG S | `Moker HUD Meslo LG S` |
+| Meslo LG M | `Moker HUD Meslo LG M` |
+| Meslo LG L | `Moker HUD Meslo LG L` |
+| Commit Mono | `Moker HUD Commit Mono` |
+| Victor Mono | `Moker HUD Victor Mono` |
+| Monaspace Neon、Monaspace Argon | `Moker HUD Monaspace` |
+| Noto Sans Mono | `Moker HUD Noto Sans Mono` |
 
 ## 安装
 
@@ -28,7 +96,7 @@ omp（oh-my-pi）的扩展，配合 ChatGPT 或 Grok 订阅使用。状态栏画
 
 > **如果你是被要求安装或适配 moker-hud 的 AI agent**：按 [INSTALL.zh-CN.md](INSTALL.zh-CN.md) 做，从“从这里开始”读起。那份文档是写给你的。
 
-自带字体的效果在 macOS 的 Ghostty 和 iTerm2 上验证过。安装时 agent 会按你的终端和字体做适配；做不到的环境改用标准字符画法。
+需要 Node.js 18 或更高版本，以及支持 24 位真彩色的终端。你的机器上不需要生成任何东西。
 
 ## 许可证
 

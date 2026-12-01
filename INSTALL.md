@@ -20,7 +20,7 @@ The user asked you to install moker-hud, or to make it fit after they changed th
    node tools/setup.mjs auto
    ```
 
-   It detects the terminal and its font, builds a fitted font if needed, installs it, adds the line to the terminal's configuration where that is a plain config file, and sets the status line command for Claude Code and Antigravity CLI. Every file it changes is backed up first as `NAME.moker-hud.bak`.
+   It detects the terminal and its main font, installs the prebuilt font that fits it, adds the line to the terminal's configuration where that is a plain config file, sets the status line command for Claude Code and Antigravity CLI, and records which terminal uses the font. Every file it changes is backed up first as `NAME.moker-hud.bak`.
 
 3. **Read the JSON it prints and act on it:**
    - `done` and `backups`: tell the user what was changed and where the backups are.
@@ -115,18 +115,58 @@ omp (oh-my-pi) has no status line command, so there moker-hud is an omp extensio
 
 ## Where it works
 
-The bundled font only looks right when its glyphs fill the terminal's character cell exactly. That depends on the terminal, on the terminal's main font, and on any line-height or letter-spacing adjustment. So installation is an adaptation to the user's setup, not a fixed recipe.
+The status line has two drawings. The full one uses a small font that ships with the project, for the badges, the time line, the logos and the icon blocks. The simplified one uses only standard characters. Which one is used is decided per terminal, each time the status line runs: a terminal that was set up for the font during installation gets the full drawing, every other terminal gets the simplified one. So one machine can have several terminals, each with the drawing it can show.
 
-| Terminal | Status |
-|---|---|
-| Ghostty (macOS) | Verified |
-| iTerm2 (macOS) | Verified |
-| kitty, WezTerm, VS Code terminal, Windows Terminal | Not verified. The steps below follow each terminal's documentation |
-| Alacritty, macOS Terminal | Cannot assign a font to a range of characters. Use the [standard-character drawing](#without-the-bundled-font) |
+### Terminals
 
-Linux and Windows have not been tested at all. The font shipped in the repository is built for Maple Mono; JetBrains Mono happens to have the same cell and works with it unchanged. Any other main font needs a rebuild, which `tools/setup.mjs` does for you.
+| Terminal | Status | Drawing |
+|---|---|---|
+| Ghostty (macOS) | Tested | Full |
+| iTerm2 (macOS) | Tested | Full. The user makes one setting by hand: [docs/iterm2.md](docs/iterm2.md) |
+| Terminal (macOS) | Tested | Simplified: it cannot assign a font to a range of characters |
+| kitty | Not tested yet | |
+| WezTerm | Not tested yet | |
+| Tabby | Not tested yet | |
+| VS Code terminal | Not tested yet | |
+| Alacritty | Not tested yet | Simplified: it cannot assign a font to a range of characters |
+| Windows Terminal | Not tested yet | |
 
-Also required: Node.js 18 or later and a terminal with 24-bit colour. Rebuilding the font needs [uv](https://docs.astral.sh/uv/), or Python with `fonttools` and `skia-pathops`. The drawing without the bundled font needs a Nerd Font (for the icons before the project and branch names).
+Linux and Windows have not been tested at all. Inside tmux or another multiplexer the status line cannot see the terminal outside it; there it uses the full drawing whenever any terminal has been set up for it.
+
+### Fonts
+
+The glyphs have to fill the terminal's character cell, and the cell comes from the terminal's main font. The repository therefore carries one prebuilt font per cell shape, listed below. `tools/setup.mjs` measures the main font and installs the nearest one, so nothing has to be built on the user's machine. Each prebuilt font has its own name; that is how two terminals with different main fonts can each have the one that fits.
+
+| Made for | Font name | Cell (width × height, in font sizes) |
+|---|---|---|
+| Maple Mono, JetBrains Mono | `Moker HUD` | 0.600 × 1.320 |
+| Monaco | `Moker HUD Monaco` | 0.600 × 1.333 |
+| Menlo, DejaVu Sans Mono, Hack | `Moker HUD Menlo` | 0.602 × 1.164 |
+| SF Mono | `Moker HUD SF Mono` | 0.618 × 1.178 |
+| Fira Code | `Moker HUD Fira Code` | 0.615 × 1.231 |
+| Fira Code (Google Fonts build) | `Moker HUD Fira Code GF` | 0.600 × 1.312 |
+| Fira Mono | `Moker HUD Fira Mono` | 0.600 × 1.200 |
+| Cascadia Code, Cascadia Mono | `Moker HUD Cascadia` | 0.586 × 1.162 |
+| Source Code Pro | `Moker HUD Source Code Pro` | 0.600 × 1.257 |
+| IBM Plex Mono | `Moker HUD IBM Plex Mono` | 0.600 × 1.300 |
+| Roboto Mono | `Moker HUD Roboto Mono` | 0.600 × 1.319 |
+| Iosevka | `Moker HUD Iosevka` | 0.500 × 1.250 |
+| Ubuntu Mono | `Moker HUD Ubuntu Mono` | 0.500 × 1.000 |
+| Inconsolata | `Moker HUD Inconsolata` | 0.500 × 1.049 |
+| Courier New, Cousine | `Moker HUD Courier New` | 0.600 × 1.133 |
+| Google Sans Code | `Moker HUD Google Sans Code` | 0.600 × 1.252 |
+| Geist Mono | `Moker HUD Geist Mono` | 0.600 × 1.300 |
+| Meslo LG S | `Moker HUD Meslo LG S` | 0.602 × 1.262 |
+| Meslo LG M | `Moker HUD Meslo LG M` | 0.602 × 1.359 |
+| Meslo LG L | `Moker HUD Meslo LG L` | 0.602 × 1.555 |
+| Commit Mono | `Moker HUD Commit Mono` | 0.600 × 1.100 |
+| Victor Mono | `Moker HUD Victor Mono` | 0.600 × 1.350 |
+| Monaspace Neon, Monaspace Argon | `Moker HUD Monaspace` | 0.620 × 1.200 |
+| Noto Sans Mono | `Moker HUD Noto Sans Mono` | 0.600 × 1.362 |
+
+The numbers are in `font/metrics.json`. A main font that is not listed gets the nearest entry; the installer says how far off it is (`fit`: `exact`, `close`, or `approximate`). With an approximate fit the badges may be slightly taller or shorter than the bars. The same font name can have different cells in different releases (Fira Code is listed twice for that reason), which is why the installer measures the file instead of going by the name. So far the first row has been checked by eye in both tested terminals, and Ubuntu Mono in iTerm2.
+
+Also required: Node.js 18 or later and a terminal with 24-bit colour. The simplified drawing needs a Nerd Font for the icons before the project and branch names.
 
 ## Steps by hand
 
@@ -144,37 +184,36 @@ node tools/setup.mjs probe
 
 | Field | Meaning |
 |---|---|
-| `terminal` | Which terminal this is, or `null` if it cannot tell. Inside tmux or another multiplexer the outer terminal is often hidden: ask the user which terminal they use and run `probe --terminal NAME` (names: `ghostty iterm2 kitty wezterm alacritty vscode windows-terminal apple-terminal`). `candidates` lists the terminals found on the machine |
-| `font` | The terminal's main font as configured, the font file found for it, and the line-height and letter-spacing factors. Read `font.note`: some settings cannot be read reliably |
-| `match` | Whether the installed (or shipped) Moker HUD font fits that cell |
-| `map` | How this terminal is told to use Moker HUD for the range `U+E100-U+E15F`: a config line (`how: "config"`), steps in the settings window (`"gui"`), or not possible (`"none"`) |
+| `terminal` | Which terminal this is, or `null` if it cannot tell. Inside a multiplexer it is a guess from what the environment still shows: confirm it with the user, and pass `--terminal NAME` if it is wrong (names: `ghostty iterm2 kitty wezterm tabby alacritty vscode windows-terminal apple-terminal`). `candidates` lists the terminals found on the machine |
+| `font` | The terminal's main font as configured, the font file found for it, its cell, and the line-height and letter-spacing factors. Read `font.note`: some settings cannot be read reliably |
+| `variant` | The prebuilt font chosen for that cell: its name, file, and `fit`. `fit: "unknown"` means the main font's file was not found and the default was chosen |
+| `map` | How this terminal is told to use that font for the range `U+E100-U+E15F`: a config line (`how: "config"`), steps in the settings window (`"gui"`), or not possible (`"none"`) |
+| `configured` | The terminals already set up for the font on this machine (from `configFile`) |
 | `route` | What to do next, see below |
 
 ### 2. Follow the route
 
 | `route` | What to do |
 |---|---|
-| `ask-user-which-terminal` | Ask the user, then probe again with `--terminal` |
-| `bundled-font-as-is` | `node tools/setup.mjs install` |
-| `rebuild-font` | `node tools/setup.mjs font` (add `--terminal NAME` if you passed it to `probe`). It builds the font for the terminal's current main font and spacing and installs it |
-| `rebuild-font-needs-python` | Tell the user that uv (or Python) is needed for a fitted font and ask whether to install it. If not, use the standard-character drawing |
-| `cannot-read-terminal-font` | Ask the user for the main font's name or file. With a file: `uv run --with fonttools --with skia-pathops python3 font/build_font.py --base FILE --out /tmp/MokerHud.ttf`, then copy the result over the installed `MokerHud.ttf`. If the user cannot tell, use the standard-character drawing |
-| `standard-characters` | `node tools/setup.mjs install` for the scripts, then follow [Without the bundled font](#without-the-bundled-font) |
+| `ask-user-which-terminal` | Ask the user, then run `auto --terminal NAME` |
+| `font` | `node tools/setup.mjs auto` installs the chosen font and records the terminal |
+| `standard-characters` | `node tools/setup.mjs auto` connects the scripts and records that this terminal uses the simplified drawing |
 
-`install` copies the font to the user's font directory and connects the two scripts to `~/.claude/moker-claude-hud.mjs` and `~/.gemini/antigravity-cli/moker-agy-hud.mjs`. A missing target directory is skipped; an existing regular file of the same name is renamed to `.bak`. On macOS and Linux these are links, on Windows one-line files that import the script. Either way both scripts import `lib/core.mjs` from the repository, so the cloned directory must not be deleted or moved afterwards.
+`auto` copies the chosen font to the user's font directory and connects the scripts to `~/.claude/moker-claude-hud.mjs` and `~/.gemini/antigravity-cli/moker-agy-hud.mjs`. A missing target directory is skipped; an existing regular file of the same name is renamed to `.bak`. On macOS and Linux these are links, on Windows one-line files that import the script. Either way the scripts import `lib/core.mjs` from the repository, so the cloned directory must not be deleted or moved afterwards. It also writes which terminal uses which font to `~/.config/moker-hud/terminals.json`; the status line reads that file each time it runs.
 
 ### 3. Make the terminal use the bundled font
 
-Use what `probe` printed under `map`, then have the user restart as `map.restart` says.
+Use what `probe` printed under `map` (it already contains the right font name; "Moker HUD" below stands for it), then have the user restart as `map.restart` says. `auto` does this by itself for Ghostty and kitty.
 
-- **Ghostty**: add `font-codepoint-map = U+E100-U+E15F=Moker HUD` to `~/.config/ghostty/config`, then quit Ghostty completely and open it again. (Upgrading from an old version: the range used to end at `U+E11F`.)
-- **iTerm2**: this is set in the settings window, so the user has to do it. Settings → Profiles → Text → Manage Special Exceptions: add an entry from `U+E100` to `U+E15F` with the font Moker HUD.
-- **kitty** (not verified): add `symbol_map U+E100-U+E15F Moker HUD` to `kitty.conf` and restart kitty.
-- **WezTerm** (not verified): `config.font = wezterm.font_with_fallback({ 'Main Font', 'Moker HUD' })`.
-- **VS Code terminal** (not verified): `"terminal.integrated.fontFamily": "'Main Font', 'Moker HUD'"`.
-- **Windows Terminal** (not verified): `"font": { "face": "Main Font, Moker HUD" }`.
+- **Ghostty**: `font-codepoint-map = U+E100-U+E15F=Moker HUD` in `~/.config/ghostty/config`, then quit Ghostty completely and open it again.
+- **iTerm2**: this is set in the settings window, so the user has to do it. Settings → Profiles → Text: tick "Use a different font for non-ASCII text", then Manage Special Exceptions: add an entry from `U+E100` to `U+E15F` with the font Moker HUD. Point the user to [docs/iterm2.md](docs/iterm2.md), which shows the dialog, and tell them the font name.
+- **kitty** (not tested): `symbol_map U+E100-U+E15F Moker HUD` in `kitty.conf`, then restart kitty.
+- **WezTerm** (not tested): `config.font = wezterm.font_with_fallback({ 'Main Font', 'Moker HUD' })`.
+- **Tabby** (not tested): Settings → Appearance → Fallback font.
+- **VS Code terminal** (not tested): `"terminal.integrated.fontFamily": "'Main Font', 'Moker HUD'"`.
+- **Windows Terminal** (not tested): `"font": { "face": "Main Font, Moker HUD" }`.
 
-For a terminal marked "not verified", say so to the user before changing its configuration, and rely on step 5 to judge the result.
+For a terminal marked "not tested", say so to the user before changing its configuration, and rely on step 5 to judge the result.
 
 ### 4. Set the status line command
 
@@ -210,46 +249,49 @@ node tools/setup.mjs check
 
 | What the user reports | Cause | What to do |
 |---|---|---|
-| Boxes or question marks | The terminal is not using Moker HUD for these characters | Check step 3 and that the terminal was really restarted |
-| Seams between cells, halves of an icon shifted, a time line of uneven thickness, rows overlapping | The font does not fit the terminal's cell | `node tools/setup.mjs font`, restart, check again. If `probe` showed a `font.note` about pixel-based spacing, ask the user to express it as a percentage or remove it |
-| Still wrong after two rounds | This terminal scales or positions fallback glyphs in its own way | Use the [standard-character drawing](#without-the-bundled-font) and tell the user why |
+| Boxes or question marks | The terminal is not using the font for these characters | Check step 3 and that the terminal was really restarted |
+| Badges a little taller or shorter than the bars, a time line that sits slightly off | The prebuilt font is only close to the main font's cell (`fit` was `approximate`), or the user changed line height or letter spacing | Tell the user it is a small mismatch. If it bothers them: `node tools/setup.mjs standard` |
+| Seams, halves of an icon shifted, rows overlapping | This terminal scales or positions these glyphs in its own way | `node tools/setup.mjs standard` and tell the user why |
+
+`node tools/setup.mjs standard [--terminal NAME]` switches that terminal to the simplified drawing; running `auto` again switches it back.
 
 `node tools/demo.mjs` shows more cases (it draws the Claude Code version with typical values, in both drawings) if the user wants to see the whole status line before using it.
 
-If the terminal was one marked "not verified", ask the user to report the result, working or not, at https://github.com/mokeryes/moker-hud/issues with the terminal, its version, the main font and the output of `probe`. That is how the table at the top gets longer.
+If the terminal was one marked "not tested", ask the user to report the result, working or not, at https://github.com/mokeryes/moker-hud/issues with the terminal, its version, the main font and the output of `probe`. That is how the table at the top gets longer.
 
 ## When the user changes the terminal font
 
-The font size does not matter. A different font family, line height or letter spacing does: the cell changes and the bundled glyphs no longer fit. Run
+The font size does not matter. A different font family, line height or letter spacing does: the cell changes. Run
 
 ```sh
 node tools/setup.mjs auto
 ```
 
-again (it rebuilds the font and, for a new terminal, sets up that terminal too), restart the terminal and repeat the self-check. `node tools/setup.mjs probe` tells you at any time whether the installed font still fits (`match`).
+again in that terminal. It measures the new main font, installs the prebuilt font nearest to it and puts its name into the terminal's configuration. Then restart the terminal and repeat the self-check.
 
-## Rebuilding the font by hand
+## Adding a font to the list
 
-`tools/setup.mjs font` is a wrapper around the build script. To call it yourself, point `--base` at the regular-weight file of the terminal's main font; `--scale-height` and `--scale-width` are the terminal's line-height and letter-spacing factors (1 when untouched):
+For maintainers; users never need this. `font/build_font.py` generates the fonts from `font/metrics.json` and needs [uv](https://docs.astral.sh/uv/), or Python with `fonttools` and `skia-pathops`.
 
 ```sh
-uv run --with fonttools --with skia-pathops python3 font/build_font.py --base ~/Library/Fonts/MainFont-Regular.ttf --out /tmp/MokerHud.ttf
+uv run --with fonttools --with skia-pathops python3 font/build_font.py --base MainFont-Regular.ttf --print-metrics
+uv run --with fonttools --with skia-pathops python3 font/build_font.py --all
 ```
 
-Without `--out` it overwrites `font/MokerHud.ttf` in the repository, which is the default build for Maple Mono.
+The first command prints the numbers to put into a new entry of `font/metrics.json`; the second rebuilds every font.
 
 ## Without the bundled font
 
-When the script cannot find the font it switches to standard characters by itself: blocks are full row height and text has a dark background; the body of the time line is half a row high and only the cell at its end is full height, with the same precision; segments are told apart by alternating colours only, without notches; badges are not shown; the model icon is `✳` (Claude) or `✦` (Gemini), and the other icons are Nerd Font symbols.
+In a terminal that was not set up for the font, the status line draws with standard characters by itself: blocks are full row height and text has a dark background; the body of the time line is half a row high and only the cell at its end is full height, with the same precision; segments are told apart by alternating colours only, without notches; badges are not shown; the model icon is a symbol (`✳` for Claude, `✦` for Gemini, `❂` for GPT, `◐` for Grok), and the other icons are Nerd Font symbols.
 
-If the font is installed but the terminal cannot use it, force this with an environment variable: put `MOKER_HUD_FONT=0` before the status line command. `MOKER_HUD_FONT=1` forces the bundled font instead.
+To force one drawing regardless of the terminal, put `MOKER_HUD_FONT=0` (standard characters) or `MOKER_HUD_FONT=1` (bundled font) before the status line command.
 
 ## Uninstalling
 
 - Set `statusLine` in the Claude Code / agy settings back to its previous value, or remove it.
 - Delete the two links: `~/.claude/moker-claude-hud.mjs` and `~/.gemini/antigravity-cli/moker-agy-hud.mjs`.
 - omp: delete `~/.omp/agent/extensions/moker-hud.js`.
-- Delete the font `MokerHud.ttf` and remove the `font-codepoint-map` line from the terminal configuration.
+- Delete the fonts whose file names start with `MokerHud`, remove the `font-codepoint-map` line from the terminal configuration, and delete `~/.config/moker-hud`.
 - Files changed by `auto` have a backup next to them named `NAME.moker-hud.bak`, taken before the first change.
 
 ## Files
@@ -261,7 +303,10 @@ If the font is installed but the terminal cannot use it, force this with an envi
 | `omp/moker-omp-hud.mjs` | Extension for omp (oh-my-pi) |
 | `lib/core.mjs` | Shared core: the whole layout, how blocks and bars are drawn, model names, git and branch relations, transcript statistics |
 | `font/MokerHud.ttf` | The built font (62 custom glyphs, U+E110–U+E14E: time line, badges, Claude, Gemini, OpenAI and Grok logos, short blocks and icon blocks) |
-| `font/build_font.py` | Font build script |
+| `font/metrics.json` | Cell metrics of common terminal fonts, one entry per prebuilt font |
+| `font/prebuilt/` | The prebuilt fonts for main fonts other than Maple Mono / JetBrains Mono |
+| `font/build_font.py` | Font build script (for maintainers) |
+| `lib/terminal.mjs` | Which terminal this is, whether it uses the font, and which prebuilt font fits a cell |
 | `font/letters.json` | Outlines of the badge letters and icons (taken from Maple Mono NF CN ExtraBold) |
 | `font/claude-logo.svg`, `font/gemini-logo.svg`, `font/openai-logo.svg`, `font/grok-logo.svg` | Outlines of the Claude, Gemini, OpenAI and Grok logos (the first three from Simple Icons, Grok from LobeHub Icons) |
 | `font/extract_letters.py` | Script that extracts letter and icon outlines from the open-source font |

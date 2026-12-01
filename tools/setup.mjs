@@ -2,23 +2,29 @@
 // moker-hud 的安装与适配工具（只用 Node，不依赖 shell，macOS / Linux / Windows 都能跑）。
 //
 //   node tools/setup.mjs auto [--terminal 名称]     一条命令做完能自动做的事，输出一份给 agent 读的清单（做了什么、备份在哪、还要用户做什么）
-//   node tools/setup.mjs probe [--terminal 名称]    探测环境，输出 JSON：系统、终端、主字体和它的字符格、已装的 Moker HUD 字体是否对得上
-//   node tools/setup.mjs install                    安装字体，并把状态栏脚本接到 Claude Code / agy 的配置目录、把扩展接到 omp 的扩展目录
+//   node tools/setup.mjs probe [--terminal 名称]    探测环境，输出 JSON：系统、终端、主字体和它的字符格、挑中的是哪一份预制字体
+//   node tools/setup.mjs install                    安装默认字体，并把状态栏脚本接到 Claude Code / agy 的配置目录、把扩展接到 omp 的扩展目录
 //   node tools/setup.mjs omp [--standard]           只把扩展接到 omp（oh-my-pi）的扩展目录；--standard 用标准字符绘制
-//   node tools/setup.mjs font [--terminal 名称]     按终端现在的主字体和行距重新生成字体并安装（换了终端字体之后再跑一次）
+//   node tools/setup.mjs standard [--terminal 名称]  让这个终端改用标准字符画法（自检不通过时用）
 //   node tools/setup.mjs check                      画出自检图样，每一组下面写着正确时应该看到什么
 //
-// 终端名称：ghostty iterm2 kitty wezterm alacritty vscode windows-terminal apple-terminal。
+// 仓库里带着给常见主字体做好的字体（font/metrics.json 列出了每一份的字符格）。安装时量出终端主字体的字符格，
+// 装上最接近的那一份，不需要 Python。换了终端字体之后再跑一次 auto。
+//
+// 终端名称：ghostty iterm2 kitty wezterm tabby alacritty vscode windows-terminal apple-terminal。
 // 在 tmux 这类复用器里认不出外层终端时，用 --terminal 指定。
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { execFileSync } from 'node:child_process';
 import { fileURLToPath, pathToFileURL } from 'node:url';
+import { cellOf, configFile, detectTerminal, multiplexer, pickVariant, readConfig, writeConfig } from '../lib/terminal.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const HOME = os.homedir(), WIN = process.platform === 'win32', MAC = process.platform === 'darwin';
-const FONT_SRC = path.join(ROOT, 'font', 'MokerHud.ttf');
+// 预制字体的清单：每一份的字体名、文件和字符格
+const VARIANTS = JSON.parse(fs.readFileSync(path.join(ROOT, 'font', 'metrics.json'), 'utf8')).variants;
+const DEFAULT_VARIANT = VARIANTS[0];
 const RANGE = 'U+E100-U+E15F';
 const [cmd = 'help', ...rest] = process.argv.slice(2);
 const opt = (name) => { const i = rest.indexOf(`--${name}`); return i >= 0 ? rest[i + 1] : undefined; };
@@ -74,7 +80,7 @@ function readFont(file) {
     }
     const advance = b.readUInt16BE(tab.hmtx + Math.min(gid, nH - 1) * 4);
     return { file, family: names[16] || names[1] || '', style: names[17] || names[2] || '', full: names[4] || '', ps: names[6] || '',
-      upm, ascent, descent, lineGap, advance, cell: { w: advance / upm, h: (ascent - descent + lineGap) / upm } };
+      upm, ascent, descent, lineGap, advance };
   } catch { return null; }
 }
 function* walk(dir, depth = 0) {
@@ -106,7 +112,7 @@ const cfgHome = process.env.XDG_CONFIG_HOME || path.join(HOME, '.config');
 const pct = (v) => { const m = /^(-?[\d.]+)%$/.exec(String(v ?? '').trim()); return m ? 1 + Number(m[1]) / 100 : null; };
 const TERMINALS = {
   ghostty: {
-    verified: true, env: () => !!process.env.GHOSTTY_RESOURCES_DIR || process.env.TERM_PROGRAM === 'ghostty', present: () => exists(path.join(cfgHome, 'ghostty')) || !!sh('ghostty', ['+version']),
+    verified: true, present: () => exists(path.join(cfgHome, 'ghostty')) || !!sh('ghostty', ['+version']),
     font() {
       const out = sh('ghostty', ['+show-config']) || read(path.join(cfgHome, 'ghostty', 'config'));
       const get = (k) => new RegExp(`^${k}\\s*=\\s*(.+)$`, 'm').exec(out)?.[1]?.trim().replace(/^"|"$/g, '');
@@ -117,7 +123,7 @@ const TERMINALS = {
     map: { how: 'config', file: path.join(cfgHome, 'ghostty', 'config'), line: `font-codepoint-map = ${RANGE}=Moker HUD`, restart: 'quit Ghostty completely and open it again' },
   },
   iterm2: {
-    verified: true, env: () => process.env.TERM_PROGRAM === 'iTerm.app' || !!process.env.ITERM_SESSION_ID, present: () => MAC && exists('/Applications/iTerm.app'),
+    verified: true, present: () => MAC && exists('/Applications/iTerm.app'),
     font() {
       const out = sh('defaults', ['read', 'com.googlecode.iterm2']);
       const guid = /"Default Bookmark Guid" = "?([^";]+)"?;/.exec(out)?.[1];
@@ -126,10 +132,10 @@ const TERMINALS = {
       const m = /"Normal Font" = "(.+?) ([\d.]+)";/.exec(prof), num = (k) => Number(new RegExp(`"${k}" = "?([\\d.]+)"?;`).exec(prof)?.[1] ?? 1);
       return { family: m?.[1], size: m ? Number(m[2]) : null, scaleH: num('Vertical Spacing'), scaleW: num('Horizontal Spacing'), note: 'read from the default profile; if the user works in another profile, its font is what counts' };
     },
-    map: { how: 'gui', steps: 'In iTerm2: Settings → Profiles → Text → Manage Special Exceptions. Add an entry from U+E100 to U+E15F with the font Moker HUD. (In a Chinese interface: 设置 → 配置文件 → 文本 → 管理特殊例外.)', restart: 'open a new iTerm2 window' },
+    map: { how: 'gui', steps: 'In iTerm2: Settings → Profiles → Text. Tick "Use a different font for non-ASCII text", click Manage Special Exceptions and add an entry: code points U+e100 to U+e15f, font Moker HUD. (In a Chinese interface: 设置 → 配置文件 → 文本，勾选“为非 ASCII 字体文本使用不同的字体”，点“管理特殊例外”.) Step by step with a picture: docs/iterm2.md (Chinese: docs/iterm2.zh-CN.md).', restart: 'open a new iTerm2 window' },
   },
   kitty: {
-    env: () => !!process.env.KITTY_WINDOW_ID, present: () => exists(path.join(cfgHome, 'kitty')),
+    present: () => exists(path.join(cfgHome, 'kitty')),
     font() {
       const out = read(path.join(cfgHome, 'kitty', 'kitty.conf')), get = (k) => new RegExp(`^${k}\\s+(.+)$`, 'm').exec(out)?.[1]?.trim();
       const lh = get('adjust_line_height') || /^modify_font\s+cell_height\s+(\S+)/m.exec(out)?.[1], cw = get('adjust_column_width') || /^modify_font\s+cell_width\s+(\S+)/m.exec(out)?.[1];
@@ -138,7 +144,7 @@ const TERMINALS = {
     map: { how: 'config', file: path.join(cfgHome, 'kitty', 'kitty.conf'), line: `symbol_map ${RANGE} Moker HUD`, restart: 'quit kitty completely and open it again' },
   },
   wezterm: {
-    env: () => process.env.TERM_PROGRAM === 'WezTerm' || !!process.env.WEZTERM_EXECUTABLE, present: () => exists(path.join(HOME, '.wezterm.lua')) || exists(path.join(cfgHome, 'wezterm')),
+    present: () => exists(path.join(HOME, '.wezterm.lua')) || exists(path.join(cfgHome, 'wezterm')),
     font() {
       const out = read(path.join(HOME, '.wezterm.lua')) || read(path.join(cfgHome, 'wezterm', 'wezterm.lua'));
       return { family: /font(?:_with_fallback)?\s*\(?\s*\{?\s*(?:\{\s*family\s*=\s*)?['"]([^'"]+)['"]/.exec(out)?.[1], size: Number(/font_size\s*=\s*([\d.]+)/.exec(out)?.[1]) || null,
@@ -146,8 +152,16 @@ const TERMINALS = {
     },
     map: { how: 'config', file: '~/.wezterm.lua', line: `config.font = wezterm.font_with_fallback({ 'MAIN FONT', 'Moker HUD' })`, restart: 'takes effect when the file is saved' },
   },
+  tabby: {
+    present: () => exists(path.join(MAC ? path.join(HOME, 'Library', 'Application Support') : WIN ? (process.env.APPDATA || '') : cfgHome, 'tabby')),
+    font() {
+      const out = read(path.join(MAC ? path.join(HOME, 'Library', 'Application Support') : WIN ? (process.env.APPDATA || '') : cfgHome, 'tabby', 'config.yaml'));
+      return { family: /^\s+font:\s*['"]?([^'"\n]+?)['"]?\s*$/m.exec(out)?.[1], size: Number(/^\s+fontSize:\s*([\d.]+)/m.exec(out)?.[1]) || null, scaleH: Number(/^\s+linePadding:\s*([\d.]+)/m.exec(out)?.[1]) ? 1 : 1, scaleW: 1, note: 'not verified' };
+    },
+    map: { how: 'gui', steps: 'In Tabby: Settings → Appearance → Fallback font, enter Moker HUD.', restart: 'open a new tab' },
+  },
   alacritty: {
-    env: () => !!process.env.ALACRITTY_WINDOW_ID || !!process.env.ALACRITTY_SOCKET, present: () => exists(path.join(cfgHome, 'alacritty')),
+    present: () => exists(path.join(cfgHome, 'alacritty')),
     font() {
       const out = read(path.join(cfgHome, 'alacritty', 'alacritty.toml'));
       return { family: /\[font\.normal\][^[]*?family\s*=\s*"([^"]+)"/s.exec(out)?.[1], size: Number(/^\s*size\s*=\s*([\d.]+)/m.exec(out)?.[1]) || null, scaleH: 1, scaleW: 1, note: /\[font\.offset\]/.test(out) ? 'the configuration has font.offset (line spacing in pixels), which cannot be converted to a factor' : '' };
@@ -155,7 +169,7 @@ const TERMINALS = {
     map: { how: 'none', steps: 'Alacritty cannot assign a font to a range of characters and relies on the system font fallback, which may or may not find Moker HUD. Use the standard-character drawing.' },
   },
   vscode: {
-    env: () => process.env.TERM_PROGRAM === 'vscode', present: () => false,
+    present: () => false,
     font() {
       const dir = MAC ? path.join(HOME, 'Library', 'Application Support') : WIN ? (process.env.APPDATA || '') : cfgHome;
       const out = ['Code', 'Cursor', 'Code - Insiders'].map((n) => read(path.join(dir, n, 'User', 'settings.json'))).find(Boolean) || '';
@@ -166,7 +180,7 @@ const TERMINALS = {
     map: { how: 'config', file: 'settings.json', line: `"terminal.integrated.fontFamily": "'MAIN FONT', 'Moker HUD'"`, restart: 'close and reopen the terminal panel' },
   },
   'windows-terminal': {
-    env: () => !!process.env.WT_SESSION, present: () => false,
+    present: () => false,
     font() {
       const base = path.join(process.env.LOCALAPPDATA || '', 'Packages');
       let out = '';
@@ -176,60 +190,72 @@ const TERMINALS = {
     map: { how: 'config', file: 'settings.json of Windows Terminal', line: `"font": { "face": "MAIN FONT, Moker HUD" }`, restart: 'takes effect when the file is saved' },
   },
   'apple-terminal': {
-    env: () => process.env.TERM_PROGRAM === 'Apple_Terminal', present: () => false,
+    present: () => false,
     font: () => ({ family: null, size: null, scaleH: 1, scaleW: 1, note: '' }),
     map: { how: 'none', steps: 'The built-in macOS Terminal cannot assign a font to a range of characters and has no 24-bit colour. Use another terminal, or the standard-character drawing (colours will be off).' },
   },
 };
 
+// 终端配置里要写的是挑中的那一份字体的名字
+const mapFor = (name, family) => {
+  const m = { ...TERMINALS[name].map };
+  for (const k of ['line', 'steps']) if (m[k]) m[k] = m[k].replaceAll('Moker HUD', family);
+  return m;
+};
 function probe() {
   const forced = opt('terminal');
-  const byEnv = Object.keys(TERMINALS).filter((k) => TERMINALS[k].env());
+  const direct = detectTerminal(), guessed = direct ?? detectTerminal(process.env, { guess: true });
+  const byEnv = guessed && TERMINALS[guessed] ? [guessed] : [];
   const found = Object.keys(TERMINALS).filter((k) => TERMINALS[k].present());
-  const mux = process.env.TMUX ? 'tmux' : process.env.STY ? 'screen' : process.env.ZELLIJ ? 'zellij' : (process.env.TERM_PROGRAM || '').toLowerCase() === 'herdr' ? 'herdr' : '';
   const name = forced && TERMINALS[forced] ? forced : byEnv[0] || (found.length === 1 ? found[0] : null);
   const out = {
     os: process.platform, node: process.version, repo: ROOT,
     terminal: name, terminalVerified: name ? !!TERMINALS[name].verified : false, detectedBy: forced ? 'option' : byEnv[0] ? 'environment' : name ? 'only one installed' : 'unknown',
-    multiplexer: mux || null, candidates: [...new Set([...byEnv, ...found])],
-    python: ['uv', 'python3', 'python'].find((x) => sh(x, ['--version'])) || null,
+    multiplexer: multiplexer(), candidates: [...new Set([...byEnv, ...found])],
+    configured: readConfig()?.terminals ?? null, configFile: configFile(),
   };
-  const hudFile = path.join(userFontDir(), 'MokerHud.ttf'), hud = readFont(hudFile), shipped = readFont(FONT_SRC);
-  out.hudFont = { installed: !!hud, file: hudFile, cell: (hud || shipped)?.cell ?? null };
   if (name) {
     const t = TERMINALS[name], cfg = t.font(), base = findFont(cfg.family);
+    const cell = base ? cellOf(base, cfg.scaleW, cfg.scaleH) : null;
     out.font = { configured: cfg.family ?? null, size: cfg.size, file: base?.file ?? null, style: base?.style ?? null, scaleW: cfg.scaleW, scaleH: cfg.scaleH, note: cfg.note || null,
-      cell: base ? { w: base.cell.w * cfg.scaleW, h: base.cell.h * cfg.scaleH } : null };
-    out.map = t.map;
-    const a = out.font.cell, b = out.hudFont.cell;
-    out.match = a && b ? Math.abs(a.w / b.w - 1) < 0.005 && Math.abs(a.h / b.h - 1) < 0.005 : null;
+      cell: cell ? { w: +cell.w.toFixed(3), h: +cell.h.toFixed(3) } : null };
+    // 量得出主字体就挑最接近的一份；找不到主字体的文件就用默认那一份
+    const pick = cell ? pickVariant(VARIANTS, cell) : null, v = pick?.variant ?? DEFAULT_VARIANT, vc = cellOf(v.metrics);
+    out.variant = { id: v.id, family: v.family, file: path.join(ROOT, 'font', v.file), madeFor: v.fonts, cell: { w: +vc.w.toFixed(3), h: +vc.h.toFixed(3) },
+      fit: pick?.fit ?? 'unknown', distance: pick ? +pick.distance.toFixed(4) : null };
+    out.map = mapFor(name, v.family);
   }
   // 给 agent 的结论：走哪条路
-  out.route = !name ? 'ask-user-which-terminal'
-    : out.map.how === 'none' ? 'standard-characters'
-      : out.match === true ? 'bundled-font-as-is'
-        : out.font?.file ? (out.python ? 'rebuild-font' : 'rebuild-font-needs-python')
-          : 'cannot-read-terminal-font';
+  out.route = !name ? 'ask-user-which-terminal' : out.map.how === 'none' ? 'standard-characters' : 'font';
   return out;
 }
 
 // ---------- 安装 ----------
-function install(fontFile = FONT_SRC, standard = false) {
-  const dir = userFontDir();
+function install(variant = DEFAULT_VARIANT, standard = false) {
+  const dir = userFontDir(), src = path.join(ROOT, 'font', variant.file), dst = path.join(dir, path.basename(variant.file));
   fs.mkdirSync(dir, { recursive: true });
-  if (fontFile) fs.copyFileSync(fontFile, path.join(dir, 'MokerHud.ttf')); // null：已经装着一份对得上的，不去覆盖
+  fs.copyFileSync(src, dst);
   if (!MAC && !WIN) sh('fc-cache', ['-f', dir]);
-  if (fontFile) console.error(`字体已安装 / font installed: ${path.join(dir, 'MokerHud.ttf')}`);
-  for (const [src, dst] of [[path.join(ROOT, 'claude', 'moker-claude-hud.mjs'), path.join(HOME, '.claude', 'moker-claude-hud.mjs')],
+  console.error(`字体已安装 / font installed: ${dst} (${variant.family})`);
+  for (const [from, to] of [[path.join(ROOT, 'claude', 'moker-claude-hud.mjs'), path.join(HOME, '.claude', 'moker-claude-hud.mjs')],
     [path.join(ROOT, 'agy', 'moker-agy-hud.mjs'), path.join(HOME, '.gemini', 'antigravity-cli', 'moker-agy-hud.mjs')]]) {
-    if (!exists(path.dirname(dst))) { console.error(`跳过（目录不存在）/ skipped, no such directory: ${dst}`); continue; }
-    try { const st = fs.lstatSync(dst); if (st.isSymbolicLink()) fs.unlinkSync(dst); else fs.renameSync(dst, `${dst}.bak`); } catch {}
+    if (!exists(path.dirname(to))) { console.error(`跳过（目录不存在）/ skipped, no such directory: ${to}`); continue; }
+    try { const st = fs.lstatSync(to); if (st.isSymbolicLink()) fs.unlinkSync(to); else fs.renameSync(to, `${to}.bak`); } catch {}
     // Windows 上建链接需要额外的权限，改成写一个只有一行的转接文件；脚本要引用仓库里的 lib/core.mjs，所以不能直接复制
-    if (WIN) fs.writeFileSync(dst, `import ${JSON.stringify(pathToFileURL(src).href)};\n`);
-    else fs.symlinkSync(src, dst);
-    console.error(`已接好 / linked: ${dst} -> ${src}`);
+    if (WIN) fs.writeFileSync(to, `import ${JSON.stringify(pathToFileURL(from).href)};\n`);
+    else fs.symlinkSync(from, to);
+    console.error(`已接好 / linked: ${to} -> ${from}`);
   }
   installOmp(standard);
+  return dst;
+}
+
+// 记下某个终端用不用自带字体（状态栏每次运行时按这份记录决定画法，见 lib/terminal.mjs）
+function remember(terminal, family) {
+  const config = readConfig() ?? { terminals: {} };
+  if (family) config.terminals[terminal] = { family };
+  else delete config.terminals[terminal];
+  return writeConfig(config);
 }
 
 // omp（oh-my-pi）没有状态栏命令，moker-hud 在它那里是一个扩展：在 omp 的扩展目录里放一个转接文件，指向仓库里的扩展。
@@ -245,28 +271,6 @@ function installOmp(standard) {
     standard ? `process.env.MOKER_HUD_FONT ??= '0';\nexport default (await import(${url})).default;\n` : `export { default } from ${url};\n`}`);
   console.error(`已接好 / linked: ${dst} -> ${src}`);
   return true;
-}
-
-// ---------- 按终端现在的字体重新生成 ----------
-// 生成到临时文件：仓库里那一份是按 Maple Mono 做的默认版本，不去改它。成功返回文件路径，失败抛出原因
-function buildFont(p, quiet) {
-  if (!p.font?.file) throw new Error(`cannot find the font file of the terminal's main font (configured: ${p.font?.configured ?? 'nothing'})`);
-  const built = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'moker-hud-font-')), 'MokerHud.ttf');
-  const args = [path.join(ROOT, 'font', 'build_font.py'), '--out', built, '--base', p.font.file, '--scale-width', String(p.font.scaleW), '--scale-height', String(p.font.scaleH)];
-  const run = p.python === 'uv' ? ['uv', ['run', '--quiet', '--with', 'fonttools', '--with', 'skia-pathops', 'python3', ...args]] : p.python ? [p.python, args] : null;
-  if (!run) throw new Error('needs uv, or Python with fonttools and skia-pathops');
-  try { execFileSync(run[0], run[1], { stdio: quiet ? 'ignore' : 'inherit', timeout: 300000 }); } catch { throw new Error('the font build script failed'); }
-  if (!exists(built)) throw new Error('the font build script produced no file');
-  return built;
-}
-function rebuild() {
-  const p = probe();
-  if (!p.terminal) { console.error('认不出终端，请用 --terminal 指定 / cannot tell which terminal this is; pass --terminal'); process.exit(2); }
-  let built;
-  try { built = buildFont(p); } catch (e) { console.error(`字体生成失败 / font build failed: ${e.message}`); process.exit(1); }
-  console.log(`主字体 / main font: ${p.font.configured} (${p.font.file})，行距 × ${p.font.scaleH}，字距 × ${p.font.scaleW}`);
-  install(built);
-  console.log(`\n下一步 / next: ${p.map.restart ?? ''}; node tools/setup.mjs check`);
 }
 
 // ---------- 一条命令做完能自动做的事 ----------
@@ -286,46 +290,43 @@ function auto() {
   const scenario = previous ? (path.resolve(previous) === ROOT ? 'update' : 'moved') : 'fresh';
   if (scenario === 'moved') warnings.push(`The status line was connected to another copy at ${previous}; it now points to this copy at ${ROOT}. The old copy can be deleted.`);
 
-  // 1. 字体
-  let fontRoute = p.route, fontFile = FONT_SRC, useStandard = false;
-  if (p.route === 'rebuild-font') {
-    try { fontFile = buildFont(p, true); done.push(`Built the font for ${p.font.configured} (line height × ${p.font.scaleH}, letter spacing × ${p.font.scaleW}).`); }
-    catch (e) { fontRoute = 'rebuild-failed'; warnings.push(`Could not build a fitted font: ${e.message}. Installed the default font (made for Maple Mono / JetBrains Mono), which will show seams with this main font.`); askUser.push('Building a fitted font failed. Use the standard-character drawing instead? (Otherwise fix the cause above and run this command again.)'); }
-  } else if (p.route === 'rebuild-font-needs-python') {
-    askUser.push('A font fitted to your terminal font needs uv (https://docs.astral.sh/uv/) or Python with fonttools and skia-pathops. Install uv and run this command again, or use the standard-character drawing?');
-  } else if (p.route === 'cannot-read-terminal-font') {
-    askUser.push(`Could not find the file of the terminal's main font (configured: ${p.font?.configured ?? 'unknown'}). Which font file does the terminal use? Then follow "Rebuilding the font by hand" in INSTALL.md. Or use the standard-character drawing.`);
-  } else if (p.route === 'ask-user-which-terminal') {
-    askUser.push(`Which terminal do you use? Found on this machine: ${p.candidates.join(', ') || 'none recognised'}. Then run: node tools/setup.mjs auto --terminal NAME`);
-  } else if (p.route === 'standard-characters') { useStandard = true; warnings.push(p.map.steps); }
-  // 已经装着一份、而且和终端的字符格对得上（可能是上次按用户的字体生成的）：留着，不用默认版本去覆盖
-  const keep = p.route === 'bundled-font-as-is' && p.hudFont.installed;
-  install(keep ? null : fontFile, useStandard);
-  done.push(keep ? 'The installed font already fits the terminal; kept it. Connected the status line scripts.' : `Installed the font to ${path.join(userFontDir(), 'MokerHud.ttf')} and connected the status line scripts.`);
+  // 1. 字体：量出主字体的字符格，装上最接近的那一份预制字体
+  const useStandard = p.route === 'standard-characters', v = p.variant ? VARIANTS.find((x) => x.id === p.variant.id) : DEFAULT_VARIANT;
+  if (p.route === 'ask-user-which-terminal') askUser.push(`Which terminal do you use? Found on this machine: ${p.candidates.join(', ') || 'none recognised'}. Then run: node tools/setup.mjs auto --terminal NAME`);
+  if (useStandard) warnings.push(p.map.steps);
+  const installed = install(v, false);
+  if (useStandard || !p.terminal) done.push('Connected the status line scripts.');
+  else {
+    const made = `made for ${v.fonts.join(' / ')}`;
+    if (p.variant.fit === 'unknown') { done.push(`Installed the default font (${v.family}, ${made}) to ${installed}.`); warnings.push(`Could not find the file of the terminal's main font (configured: ${p.font?.configured ?? 'unknown'}), so the default font was installed. If the self-check shows badges taller or shorter than the bars, tell the user which font the terminal really uses.`); }
+    else done.push(`The terminal's main font is ${p.font.configured} (cell ${p.font.cell.w} × ${p.font.cell.h}). Installed ${v.family} (${made}, cell ${p.variant.cell.w} × ${p.variant.cell.h}, fit: ${p.variant.fit}) to ${installed}.`);
+    if (p.variant.fit === 'approximate') warnings.push(`No prebuilt font is close to ${p.font.configured}; the nearest one is off by ${(p.variant.distance * 100).toFixed(1)}% of the font size. Badges may be slightly taller or shorter than the bars and the time line may sit a little off. If that bothers the user, switch this terminal to the standard-character drawing with: node tools/setup.mjs standard`);
+  }
 
-  // 2. 终端配置：只自动改“加一行就行”的文本配置
+  // 2. 终端配置：只自动改“加一行就行”的文本配置。写进去的是挑中的那一份字体的名字
   if (p.terminal && !useStandard) {
     const m = p.map, simple = m.how === 'config' && ['ghostty', 'kitty'].includes(p.terminal);
     if (simple) {
-      const cur = read(m.file), has = cur.split('\n').some((l) => !/^\s*#/.test(l) && /Moker HUD/.test(l) && /E15F/i.test(l));
-      if (has) done.push(`${m.file} already tells ${p.terminal} to use Moker HUD.`);
+      const cur = read(m.file), lines = cur.split('\n'), ours = (l) => /Moker HUD/.test(l) && /(font-codepoint-map|symbol_map)/.test(l) && !/^\s*#/.test(l);
+      if (lines.filter(ours).length === 1 && lines.some((l) => l.trim() === m.line)) done.push(`${m.file} already tells ${p.terminal} to use ${v.family}.`);
       else {
         backup(m.file, backups);
-        const kept = cur.split('\n').filter((l) => !(/Moker HUD/.test(l) && /(font-codepoint-map|symbol_map)/.test(l) && !/^\s*#/.test(l))); // 旧版本写的范围不够，换掉
         fs.mkdirSync(path.dirname(m.file), { recursive: true });
-        fs.writeFileSync(m.file, `${kept.join('\n').replace(/\n*$/, '')}\n${m.line}\n`);
-        done.push(`Added "${m.line}" to ${m.file}.`);
+        fs.writeFileSync(m.file, `${lines.filter((l) => !ours(l)).join('\n').replace(/\n*$/, '')}\n${m.line}\n`); // 以前写的（别的字体名、旧的范围）换掉
+        done.push(`Set "${m.line}" in ${m.file}.`);
       }
       userMustDo.push(`Restart the terminal: ${m.restart}.`);
     } else if (m.how === 'config') {
       userMustDo.push(`In ${m.file}, set: ${m.line.replace('MAIN FONT', p.font?.configured || 'MAIN FONT')} (${m.restart}). This terminal is not verified; the agent may edit the file for the user, keeping a backup.`);
     } else if (m.how === 'gui') userMustDo.push(`${m.steps} Then ${m.restart}.`);
-    if (!p.terminalVerified) warnings.push(`${p.terminal} has not been verified with the bundled font. If the self-check fails twice, use the standard-character drawing. Please report the result at https://github.com/mokeryes/moker-hud/issues with the output of "node tools/setup.mjs probe".`);
+    if (!p.terminalVerified) warnings.push(`${p.terminal} has not been verified with the bundled font. If the self-check fails, switch it to the standard-character drawing with: node tools/setup.mjs standard --terminal ${p.terminal}   Please report the result at https://github.com/mokeryes/moker-hud/issues with the output of "node tools/setup.mjs probe".`);
   }
+  // 记下这个终端用哪种画法：状态栏每次运行时看这份记录，没记过的终端一律用标准字符
+  if (p.terminal) { const file = remember(p.terminal, useStandard ? null : v.family); done.push(useStandard ? `Recorded in ${file} that ${p.terminal} uses the standard-character drawing.` : `Recorded in ${file} that ${p.terminal} uses the font ${v.family}. Other terminals get the standard-character drawing until they are set up the same way.`); }
+  if (p.multiplexer) warnings.push(`Running inside ${p.multiplexer}: the status line cannot see which terminal is outside it, so there it uses the bundled font whenever any terminal has been set up for it. If the user also attaches from a terminal that cannot show the font, they will see boxes there; MOKER_HUD_FONT=0 before the status line command forces the standard-character drawing.`);
 
   // 3. Claude Code 的状态栏命令
-  const prefix = useStandard && !WIN ? 'MOKER_HUD_FONT=0 ' : '';
-  const claudeCmd = WIN ? 'node "%USERPROFILE%\\.claude\\moker-claude-hud.mjs"' : `${prefix}node "$HOME/.claude/moker-claude-hud.mjs"`;
+  const claudeCmd = WIN ? 'node "%USERPROFILE%\\.claude\\moker-claude-hud.mjs"' : 'node "$HOME/.claude/moker-claude-hud.mjs"';
   const cs = path.join(HOME, '.claude', 'settings.json');
   if (exists(path.dirname(cs))) {
     let cfg = {}, ok = true;
@@ -333,10 +334,10 @@ function auto() {
     const cur = cfg?.statusLine?.command;
     if (!ok) askUser.push(`${cs} is not valid JSON, so it was left alone. Set statusLine there by hand: {"type":"command","command":${JSON.stringify(claudeCmd)},"padding":0,"refreshInterval":30}`);
     else if (cur && !/moker-claude-hud/.test(cur)) askUser.push(`Claude Code already has a different status line: ${JSON.stringify(cfg.statusLine)}. Replace it with moker-hud? If yes, set statusLine in ${cs} to {"type":"command","command":${JSON.stringify(claudeCmd)},"padding":0,"refreshInterval":30} and tell the user the old value so they can go back.`);
-    else if (cur === claudeCmd) done.push('Claude Code already uses moker-hud as its status line.');
+    // 已经是 moker-hud 了就不动：用户可能特意写了 node 的完整路径
+    else if (cur && /moker-claude-hud/.test(cur) && !/MOKER_HUD_FONT=/.test(cur)) done.push('Claude Code already uses moker-hud as its status line.');
     else { backup(cs, backups); cfg.statusLine = { refreshInterval: 30, ...(cfg.statusLine || {}), type: 'command', command: claudeCmd, padding: 0 }; fs.writeFileSync(cs, `${JSON.stringify(cfg, null, 2)}\n`); done.push(`Set the Claude Code status line in ${cs}.`); }
   } else warnings.push('Claude Code does not seem to be installed (no ~/.claude directory); skipped its status line.');
-  if (useStandard && WIN) userMustDo.push('On Windows, set the environment variable MOKER_HUD_FONT=0 for your user account so that the status line uses standard characters.');
 
   // 4. agy 的状态栏命令（它自己的 --install 会写好）
   const as = path.join(HOME, '.gemini', 'antigravity-cli', 'settings.json');
@@ -345,14 +346,15 @@ function auto() {
     if (exists(as)) { try { cur = JSON.parse(read(as))?.statusLine?.command ?? null; } catch { ok = false; } }
     if (!ok) askUser.push(`${as} is not valid JSON, so it was left alone.`);
     else if (cur && !/moker-agy-hud/.test(cur)) askUser.push(`Antigravity CLI already has a different status line command: ${cur}. Replace it with moker-hud? If yes, run: node "${path.join(HOME, '.gemini', 'antigravity-cli', 'moker-agy-hud.mjs')}" --install`);
+    else if (cur && /moker-agy-hud/.test(cur)) done.push('Antigravity CLI already uses moker-hud as its status line.'); // 已经是了就不动，免得把用户写的 node 路径换掉
     else { backup(as, backups); if (sh(process.execPath, [path.join(HOME, '.gemini', 'antigravity-cli', 'moker-agy-hud.mjs'), '--install'])) done.push(`Set the Antigravity CLI status line in ${as}.`); else warnings.push('Could not set the Antigravity CLI status line; run its script with --install by hand.'); }
   }
 
   // 5. omp：扩展在 install() 里已经接好，下次启动 omp 就会加载
   if (exists(ompShim())) done.push(`Connected the omp (oh-my-pi) extension at ${ompShim()}. It loads the next time omp starts and draws below the input box; omp's own status line stays.`);
 
-  if (!useStandard && p.terminal) userMustDo.push('After restarting, run in that terminal: node tools/setup.mjs check   and answer its one question. If the answer is no, run: node tools/setup.mjs font   restart, and check once more. If it is still no, use the standard-character drawing (put MOKER_HUD_FONT=0 before the status line command).');
-  console.log(JSON.stringify({ scenario, terminal: p.terminal, terminalVerified: p.terminalVerified, mainFont: p.font?.configured ?? null, fontRoute, drawing: useStandard ? 'standard characters' : 'bundled font',
+  if (!useStandard && p.terminal) userMustDo.push('After restarting, run in that terminal: node tools/setup.mjs check   and answer its one question. If the answer is no, tell the agent which group is wrong and what it looks like; the agent then runs: node tools/setup.mjs standard   which switches this terminal to the standard-character drawing.');
+  console.log(JSON.stringify({ scenario, terminal: p.terminal, terminalVerified: p.terminalVerified, mainFont: p.font?.configured ?? null, font: useStandard || !p.variant ? null : { family: v.family, fit: p.variant.fit }, drawing: useStandard || !p.terminal ? 'standard characters' : 'bundled font',
     done, backups, userMustDo, askUser, warnings,
     summaryForAgent: 'Tell the user what was changed (done) and where the backups are. Pass on userMustDo word for word in the user\'s language. Ask the questions in askUser, if any, in one message. Do not judge the display yourself; only the user can see the terminal.' }, null, 2));
 }
@@ -384,8 +386,13 @@ async function check() {
 
 if (cmd === 'probe') console.log(JSON.stringify(probe(), null, 2));
 else if (cmd === 'install') install();
+else if (cmd === 'standard') {
+  const p = probe();
+  if (!p.terminal) { console.error('认不出终端，请用 --terminal 指定 / cannot tell which terminal this is; pass --terminal'); process.exit(2); }
+  console.log(`${p.terminal}: 改用标准字符画法 / now uses the standard-character drawing (${remember(p.terminal, null)})`);
+}
 else if (cmd === 'omp') { if (!installOmp(process.argv.includes('--standard'))) process.exitCode = 1; }
-else if (cmd === 'font') rebuild();
+else if (cmd === 'font') auto(); // 旧名字：以前是“按主字体重新生成”，现在挑预制字体，和 auto 是一回事
 else if (cmd === 'auto') auto();
 else if (cmd === 'check') await check();
-else console.log('node tools/setup.mjs auto | probe | install | omp | font | check   [--terminal ghostty|iterm2|kitty|wezterm|alacritty|vscode|windows-terminal|apple-terminal]');
+else console.log('node tools/setup.mjs auto | probe | install | omp | standard | check   [--terminal ghostty|iterm2|kitty|wezterm|tabby|alacritty|vscode|windows-terminal|apple-terminal]');

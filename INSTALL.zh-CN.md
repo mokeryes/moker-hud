@@ -20,7 +20,7 @@
    node tools/setup.mjs auto
    ```
 
-   它会认出终端和终端的字体，需要的话生成一份合适的字体并安装；终端的配置是普通文本文件时，把那一行加进去；再把 Claude Code 和 Antigravity CLI 的状态栏命令设好。它改的每个文件都会先备份成 `原文件名.moker-hud.bak`。
+   它会认出终端和终端的主字体，装上和它相配的那一份预制字体；终端的配置是普通文本文件时，把那一行加进去；再把 Claude Code 和 Antigravity CLI 的状态栏命令设好，并记下这个终端用的是自带字体。它改的每个文件都会先备份成 `原文件名.moker-hud.bak`。
 
 3. **读它输出的 JSON，照着办：**
    - `done` 和 `backups`：告诉用户改了什么、备份在哪。
@@ -115,22 +115,62 @@ omp（oh-my-pi）没有状态栏命令，所以在它那里 moker-hud 是一个 
 
 ## 适用范围
 
-自带字体里的字符要正好铺满终端的字符格才好看。这取决于终端、终端的主字体，以及有没有调过行距和字距。所以安装是针对用户环境的一次适配，不是一套固定的步骤。
+状态栏有两种画法。完整画法用到项目自带的一个小字体，徽章、时间线、logo 和图标块都在里面。简化画法只用标准字符。用哪一种是每次运行时按所在的终端决定的：安装时给它配置过字体的终端用完整画法，其余终端用简化画法。所以一台机器上可以有好几个终端，各用各自显示得了的那一种。
 
-| 终端 | 状态 |
-|---|---|
-| Ghostty（macOS） | 已验证 |
-| iTerm2（macOS） | 已验证 |
-| kitty、WezTerm、VS Code 终端、Windows Terminal | 未验证。下面的做法是按各终端的文档写的 |
-| Alacritty、macOS 自带的终端 | 不能给某一段字符指定字体，用[标准字符画法](#不用自带字体) |
+### 终端
 
-Linux 和 Windows 完全没有测试过。仓库里自带的字体是按 Maple Mono 做的；JetBrains Mono 的字符格碰巧和它一样，可以直接用。其他主字体需要重新生成，`tools/setup.mjs` 会代劳。
+| 终端 | 状态 | 画法 |
+|---|---|---|
+| Ghostty（macOS） | 测过 | 完整 |
+| iTerm2（macOS） | 测过 | 完整。有一项设置要用户手动做：[docs/iterm2.zh-CN.md](docs/iterm2.zh-CN.md) |
+| 终端（macOS 自带） | 测过 | 简化：它不能把一段字符交给指定的字体 |
+| kitty | 还没测 | |
+| WezTerm | 还没测 | |
+| Tabby | 还没测 | |
+| VS Code 终端 | 还没测 | |
+| Alacritty | 还没测 | 简化：它不能把一段字符交给指定的字体 |
+| Windows Terminal | 还没测 | |
 
-还需要：Node.js 18 以上；支持 24 位真彩色的终端。重新生成字体需要 [uv](https://docs.astral.sh/uv/)，或者装了 `fonttools` 和 `skia-pathops` 的 Python。不用自带字体的画法需要一个 Nerd Font（项目名、分支前的图标）。
+Linux 和 Windows 完全没有测试过。在 tmux 这类复用器里，状态栏看不到外层是哪个终端；这时只要有任何一个终端配置过字体，就用完整画法。
+
+### 字体
+
+字符要正好铺满终端的字符格，而字符格是由终端的主字体决定的。所以仓库里按字符格的形状预先做好了一批字体，列在下面。`tools/setup.mjs` 量出主字体的字符格，装上最接近的那一份，用户的机器上不需要生成任何东西。每一份预制字体有自己的名字，这样两个终端用不同的主字体时，可以各用合适的那一份。
+
+| 按这些字体做的 | 字体名 | 字符格（宽 × 高，以字号为单位） |
+|---|---|---|
+| Maple Mono, JetBrains Mono | `Moker HUD` | 0.600 × 1.320 |
+| Monaco | `Moker HUD Monaco` | 0.600 × 1.333 |
+| Menlo, DejaVu Sans Mono, Hack | `Moker HUD Menlo` | 0.602 × 1.164 |
+| SF Mono | `Moker HUD SF Mono` | 0.618 × 1.178 |
+| Fira Code | `Moker HUD Fira Code` | 0.615 × 1.231 |
+| Fira Code （Google Fonts 上的版本） | `Moker HUD Fira Code GF` | 0.600 × 1.312 |
+| Fira Mono | `Moker HUD Fira Mono` | 0.600 × 1.200 |
+| Cascadia Code, Cascadia Mono | `Moker HUD Cascadia` | 0.586 × 1.162 |
+| Source Code Pro | `Moker HUD Source Code Pro` | 0.600 × 1.257 |
+| IBM Plex Mono | `Moker HUD IBM Plex Mono` | 0.600 × 1.300 |
+| Roboto Mono | `Moker HUD Roboto Mono` | 0.600 × 1.319 |
+| Iosevka | `Moker HUD Iosevka` | 0.500 × 1.250 |
+| Ubuntu Mono | `Moker HUD Ubuntu Mono` | 0.500 × 1.000 |
+| Inconsolata | `Moker HUD Inconsolata` | 0.500 × 1.049 |
+| Courier New, Cousine | `Moker HUD Courier New` | 0.600 × 1.133 |
+| Google Sans Code | `Moker HUD Google Sans Code` | 0.600 × 1.252 |
+| Geist Mono | `Moker HUD Geist Mono` | 0.600 × 1.300 |
+| Meslo LG S | `Moker HUD Meslo LG S` | 0.602 × 1.262 |
+| Meslo LG M | `Moker HUD Meslo LG M` | 0.602 × 1.359 |
+| Meslo LG L | `Moker HUD Meslo LG L` | 0.602 × 1.555 |
+| Commit Mono | `Moker HUD Commit Mono` | 0.600 × 1.100 |
+| Victor Mono | `Moker HUD Victor Mono` | 0.600 × 1.350 |
+| Monaspace Neon, Monaspace Argon | `Moker HUD Monaspace` | 0.620 × 1.200 |
+| Noto Sans Mono | `Moker HUD Noto Sans Mono` | 0.600 × 1.362 |
+
+这些数字在 `font/metrics.json` 里。表里没有的主字体会用最接近的那一份；安装器会说明差多少（`fit`：`exact` 完全吻合、`close` 接近、`approximate` 大致）。大致吻合时，徽章可能比条略高或略矮。同一个字体名在不同的发布版本里字符格可能不一样（Fira Code 因此列了两行），所以安装器量的是字体文件，不是按名字找。目前第一行在两个测过的终端里都用眼睛核对过，Ubuntu Mono 在 iTerm2 里核对过。
+
+另外需要：Node.js 18 或更高版本，支持 24 位真彩色的终端。简化画法需要 Nerd Font（项目名和分支名前面的图标）。
 
 ## 手动的步骤
 
-`node tools/setup.mjs auto` 一次做完下面的第 1 到第 4 步。只有在 `auto` 做不完、或者用户想一步步看的时候，才照下面逐步来。这个工具在 macOS、Linux、Windows 上都能运行。
+`node tools/setup.mjs auto` 一次做完下面的第 1 到第 4 步。只有在 `auto` 做不完、或者用户想一步步看的时候，才需要照着做。这个工具在 macOS、Linux 和 Windows 上都能运行。
 
 ### 1. 取得项目并探测环境
 
@@ -140,41 +180,40 @@ cd moker-hud
 node tools/setup.mjs probe
 ```
 
-`probe` 输出一段 JSON，要看的字段：
+`probe` 输出 JSON。要看的字段：
 
 | 字段 | 含义 |
 |---|---|
-| `terminal` | 当前是哪个终端，认不出来是 `null`。在 tmux 这类复用器里，外层的终端经常认不出来：问用户用的是哪个终端，再运行 `probe --terminal 名称`（名称：`ghostty iterm2 kitty wezterm alacritty vscode windows-terminal apple-terminal`）。`candidates` 是这台机器上找到的终端 |
-| `font` | 终端配置的主字体、找到的字体文件、行距和字距的倍数。注意看 `font.note`：有些设置读不准 |
-| `match` | 已安装的（或仓库自带的）Moker HUD 字体和这个字符格是否对得上 |
-| `map` | 这个终端怎样把 `U+E100-U+E15F` 这段字符交给 Moker HUD：加一行配置（`how: "config"`）、在设置窗口里操作（`"gui"`），或者做不到（`"none"`） |
-| `route` | 下一步走哪条路，见下表 |
+| `terminal` | 这是哪个终端，认不出来是 `null`。在复用器里它是按环境里留下的信息猜的：向用户确认，不对就用 `--terminal 名称` 指定（名称：`ghostty iterm2 kitty wezterm tabby alacritty vscode windows-terminal apple-terminal`）。`candidates` 是在这台机器上找到的终端 |
+| `font` | 终端配置的主字体、找到的字体文件、它的字符格，以及行距和字距的倍数。留意 `font.note`：有些设置读不准 |
+| `variant` | 给这个字符格挑中的预制字体：名字、文件和 `fit`。`fit: "unknown"` 表示没找到主字体的文件，用的是默认那一份 |
+| `map` | 怎样让这个终端把 `U+E100-U+E15F` 这段字符交给那个字体：加一行配置（`how: "config"`）、在设置窗口里操作（`"gui"`），或者做不到（`"none"`） |
+| `configured` | 这台机器上已经配置过字体的终端（记录在 `configFile` 里） |
+| `route` | 下一步做什么，见下 |
 
 ### 2. 按 route 走
 
-| `route` | 做法 |
+| `route` | 做什么 |
 |---|---|
-| `ask-user-which-terminal` | 问用户，然后带上 `--terminal` 重新探测 |
-| `bundled-font-as-is` | `node tools/setup.mjs install` |
-| `rebuild-font` | `node tools/setup.mjs font`（探测时用了 `--terminal` 的话这里也带上）。它按终端现在的主字体和行距生成字体并安装 |
-| `rebuild-font-needs-python` | 告诉用户生成合适的字体需要 uv（或 Python），问是否安装。不装就用标准字符画法 |
-| `cannot-read-terminal-font` | 问用户主字体的名称或文件。有文件的话：`uv run --with fonttools --with skia-pathops python3 font/build_font.py --base 文件 --out /tmp/MokerHud.ttf`，把生成的文件覆盖到已安装的 `MokerHud.ttf`。用户也说不清的话，用标准字符画法 |
-| `standard-characters` | `node tools/setup.mjs install` 接好脚本，然后按[不用自带字体](#不用自带字体)处理 |
+| `ask-user-which-terminal` | 问用户，然后运行 `auto --terminal 名称` |
+| `font` | `node tools/setup.mjs auto` 装上挑中的字体，并记下这个终端 |
+| `standard-characters` | `node tools/setup.mjs auto` 接好脚本，并记下这个终端用简化画法 |
 
-`install` 把字体复制到用户的字体目录，并把两份状态栏脚本接到 `~/.claude/moker-claude-hud.mjs` 和 `~/.gemini/antigravity-cli/moker-agy-hud.mjs`。目标目录不存在就跳过；已有的同名普通文件会改名为 `.bak`。macOS 和 Linux 上是链接，Windows 上是只有一行的转接文件。两种情况下脚本都要引用仓库里的 `lib/core.mjs`，所以克隆下来的目录之后不能删除或移动。
+`auto` 把挑中的字体复制到用户的字体目录，并把脚本接到 `~/.claude/moker-claude-hud.mjs` 和 `~/.gemini/antigravity-cli/moker-agy-hud.mjs`。目标目录不存在就跳过；已有的同名普通文件会改名为 `.bak`。macOS 和 Linux 上是链接，Windows 上是只有一行、引用脚本的文件。不管哪种，脚本都要引用仓库里的 `lib/core.mjs`，所以克隆下来的目录之后不能删除或移动。它还会把“哪个终端用哪一份字体”写进 `~/.config/moker-hud/terminals.json`，状态栏每次运行时都读这个文件。
 
 ### 3. 让终端使用自带字体
 
-按 `probe` 输出的 `map` 来做，然后请用户按 `map.restart` 重启。
+按 `probe` 输出的 `map` 来做（里面已经是正确的字体名，下面用“Moker HUD”代表它），然后请用户按 `map.restart` 说的重启。Ghostty 和 kitty 由 `auto` 自动完成。
 
-- **Ghostty**：在 `~/.config/ghostty/config` 里加一行 `font-codepoint-map = U+E100-U+E15F=Moker HUD`，然后完全退出并重开 Ghostty。（从旧版本升级：这个范围原来到 `U+E11F` 为止。）
-- **iTerm2**：要在设置窗口里操作，只能由用户来做。设置 → 配置文件 → 文本 → 管理特殊例外：加一条，起始 `U+E100`，结束 `U+E15F`，字体选 Moker HUD。
-- **kitty**（未验证）：在 `kitty.conf` 里加 `symbol_map U+E100-U+E15F Moker HUD`，重启 kitty。
-- **WezTerm**（未验证）：`config.font = wezterm.font_with_fallback({ '主字体', 'Moker HUD' })`。
-- **VS Code 终端**（未验证）：`"terminal.integrated.fontFamily": "'主字体', 'Moker HUD'"`。
-- **Windows Terminal**（未验证）：`"font": { "face": "主字体, Moker HUD" }`。
+- **Ghostty**：`~/.config/ghostty/config` 里写 `font-codepoint-map = U+E100-U+E15F=Moker HUD`，然后完全退出并重开 Ghostty。
+- **iTerm2**：要在设置窗口里做，只能由用户操作。设置 → 配置文件 → 文本：勾选“为非 ASCII 字体文本使用不同的字体”，再点“管理特殊例外”，添加一条从 `U+E100` 到 `U+E15F`、字体为 Moker HUD 的记录。把 [docs/iterm2.zh-CN.md](docs/iterm2.zh-CN.md) 指给用户看（里面有对话框的图），并告诉他字体名。
+- **kitty**（还没测）：`kitty.conf` 里写 `symbol_map U+E100-U+E15F Moker HUD`，重启 kitty。
+- **WezTerm**（还没测）：`config.font = wezterm.font_with_fallback({ '主字体', 'Moker HUD' })`。
+- **Tabby**（还没测）：设置 → 外观 → 后备字体。
+- **VS Code 终端**（还没测）：`"terminal.integrated.fontFamily": "'主字体', 'Moker HUD'"`。
+- **Windows Terminal**（还没测）：`"font": { "face": "主字体, Moker HUD" }`。
 
-标着“未验证”的终端，改配置之前要先告诉用户这一点，效果以第 5 步的自检为准。
+标着“还没测”的终端，改它的配置之前先告诉用户，结果以第 5 步的自检为准。
 
 ### 4. 设置状态栏命令
 
@@ -202,54 +241,57 @@ node ~/.gemini/antigravity-cli/moker-agy-hud.mjs --install
 
 ### 5. 请用户做自检
 
-终端重启之后，请用户**在那个终端里**运行下面的命令，并逐组告诉你看到的和每组下面的描述是否一致：
+终端重启之后，请用户**在那个终端里**运行下面的命令，一组一组地告诉你看到的和每组下面的描述是否一致：
 
 ```sh
 node tools/setup.mjs check
 ```
 
-| 用户的反馈 | 原因 | 处理 |
+| 用户说看到的 | 原因 | 怎么办 |
 |---|---|---|
-| 方框或问号 | 终端没有把这段字符交给 Moker HUD | 检查第 3 步，确认终端真的重启过 |
-| 格子之间有缝、图标的两半错开、时间线粗细不匀、上下两行重叠 | 字体和终端的字符格对不上 | `node tools/setup.mjs font`，重启，再自检。如果 `probe` 的 `font.note` 提到按像素调的行距，请用户改成百分比或者去掉 |
-| 两轮之后还不对 | 这个终端对回退字体有自己的缩放或定位方式 | 改用[标准字符画法](#不用自带字体)，并告诉用户原因 |
+| 方框或问号 | 终端没有用这个字体来显示这些字符 | 检查第 3 步，确认终端真的重启过 |
+| 徽章比条略高或略矮，时间线的位置有一点偏 | 预制字体和主字体的字符格只是接近（`fit` 是 `approximate`），或者用户调过行距、字距 | 告诉用户这是小的偏差。介意的话：`node tools/setup.mjs standard` |
+| 有缝、图标的两半错开、上下两行互相压住 | 这个终端按自己的方式缩放或摆放这些字符 | `node tools/setup.mjs standard`，并告诉用户原因 |
 
-用户想在正式使用前看看整条状态栏的话，`node tools/demo.mjs` 会用几组典型数值把两种画法各画一遍（画的是 Claude Code 版）。
+`node tools/setup.mjs standard [--terminal 名称]` 让那个终端改用简化画法；再运行一次 `auto` 就改回来。
 
-如果是标着“未验证”的终端，请用户把结果（成功或失败都要）反馈到 https://github.com/mokeryes/moker-hud/issues ，写上终端和版本、主字体，以及 `probe` 的输出。上面那张表就是这样变长的。
+用户想在使用之前看看整条状态栏的话，`node tools/demo.mjs` 会画出更多情况（用典型的数值画 Claude Code 版，两种画法都有）。
+
+如果是标着“还没测”的终端，请用户把结果（成不成都行）报告到 https://github.com/mokeryes/moker-hud/issues ，附上终端和它的版本、主字体，以及 `probe` 的输出。上面那张表就是这样变长的。
 
 ## 用户换了终端字体之后
 
-字号没有影响。换了字体家族、行距或字距就有影响：字符格变了，自带字体就对不上了。重新运行
+字号大小没有影响。换了字体家族、行距或字距就有影响：字符格变了。在那个终端里再运行一次
 
 ```sh
 node tools/setup.mjs auto
 ```
 
-（它会重新生成字体；换的是终端的话，也会把新终端配置好），然后重启终端，再做一遍自检。随时可以用 `node tools/setup.mjs probe` 看已安装的字体还对不对得上（`match`）。
+它会量出新的主字体，装上最接近的预制字体，并把字体名写进终端的配置。然后重启终端，再做一次自检。
 
-## 手动重新生成字体
+## 往清单里加字体
 
-`tools/setup.mjs font` 是对生成脚本的一层包装。自己调用的话，把 `--base` 指向终端主字体的常规字重文件；`--scale-height` 和 `--scale-width` 是终端的行距和字距倍数（没调过是 1）：
+给维护者看的，用户用不到。`font/build_font.py` 按 `font/metrics.json` 生成字体，需要 [uv](https://docs.astral.sh/uv/)，或者装了 `fonttools` 和 `skia-pathops` 的 Python。
 
 ```sh
-uv run --with fonttools --with skia-pathops python3 font/build_font.py --base ~/Library/Fonts/主字体-Regular.ttf --out /tmp/MokerHud.ttf
+uv run --with fonttools --with skia-pathops python3 font/build_font.py --base 主字体-Regular.ttf --print-metrics
+uv run --with fonttools --with skia-pathops python3 font/build_font.py --all
 ```
 
-不带 `--out` 会覆盖仓库里的 `font/MokerHud.ttf`，那是按 Maple Mono 做的默认版本。
+第一条命令打印出要写进 `font/metrics.json` 新条目里的数字；第二条重新生成全部字体。
 
 ## 不用自带字体
 
-脚本检测不到字体时会自动改用标准字符：色块是整行高的，文字有深色底；时间线的线身是半行高，只有端点那一格是全高的，精度不变；分段只靠颜色交替，没有缺口；徽章不显示；模型图标是 `✳`（Claude）或 `✦`（Gemini），其他图标用 Nerd Font 里的符号。
+在没有配置过字体的终端里，状态栏会自己改用标准字符来画：色块是整行高，文字有深色底；时间线的线身是半行高，只有端点那一格是整行高，精度不变；各段只靠颜色交替来区分，没有缺口；不显示徽章；模型图标是一个符号（Claude 是 `✳`，Gemini 是 `✦`，GPT 是 `❂`，Grok 是 `◐`），其他图标是 Nerd Font 的符号。
 
-字体已经装了但终端用不了时，可以用环境变量强制：在状态栏命令前面加上 `MOKER_HUD_FONT=0`。反过来，`MOKER_HUD_FONT=1` 强制使用自带字体。
+想不管终端、固定用某一种画法，在状态栏命令前面加 `MOKER_HUD_FONT=0`（标准字符）或 `MOKER_HUD_FONT=1`（自带字体）。
 
 ## 卸载
 
 - 把 Claude Code / agy 设置里的 `statusLine` 改回原来的值或删掉。
 - 删除两个链接：`~/.claude/moker-claude-hud.mjs` 和 `~/.gemini/antigravity-cli/moker-agy-hud.mjs`。
 - omp：删除 `~/.omp/agent/extensions/moker-hud.js`。
-- 删除字体 `MokerHud.ttf`，去掉终端配置里的 `font-codepoint-map` 那一行。
+- 删除文件名以 `MokerHud` 开头的字体，去掉终端配置里的 `font-codepoint-map` 那一行，删除 `~/.config/moker-hud`。
 - `auto` 改过的文件旁边都有一份第一次改动前的备份，名字是 `原文件名.moker-hud.bak`。
 
 ## 目录
@@ -261,7 +303,10 @@ uv run --with fonttools --with skia-pathops python3 font/build_font.py --base ~/
 | `omp/moker-omp-hud.mjs` | omp（oh-my-pi）的扩展 |
 | `lib/core.mjs` | 共用核心模块：整套排版、各种色块和条的画法、模型名、git 和分支关系、会话记录统计 |
 | `font/MokerHud.ttf` | 字体成品（62 个自定义字符，U+E110–U+E14E：时间线、徽章、Claude、Gemini、OpenAI 和 Grok 的 logo、矮色块和图标块） |
-| `font/build_font.py` | 字体生成脚本 |
+| `font/metrics.json` | 常见终端字体的字符格，每一条对应一份预制字体 |
+| `font/prebuilt/` | 给 Maple Mono / JetBrains Mono 以外的主字体预先做好的字体 |
+| `font/build_font.py` | 字体生成脚本（维护者用） |
+| `lib/terminal.mjs` | 判断现在是哪个终端、用不用自带字体、一个字符格该配哪一份预制字体 |
 | `font/letters.json` | 徽章字母和图标的轮廓（取自 Maple Mono NF CN ExtraBold） |
 | `font/claude-logo.svg`、`font/gemini-logo.svg`、`font/openai-logo.svg`、`font/grok-logo.svg` | Claude、Gemini、OpenAI 和 Grok logo 的轮廓（前三个取自 Simple Icons，Grok 取自 LobeHub Icons） |
 | `font/extract_letters.py` | 从开源字体里提取字母和图标轮廓的脚本 |
