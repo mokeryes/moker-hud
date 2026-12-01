@@ -67,6 +67,7 @@ test('模型名带版本号', () => {
   assert.equal(name({ display_name: 'Gemini 3 Pro (High)' }), '3 Pro');
   assert.equal(name({ display_name: 'Gemini 4 Argon (Medium)', id: 'gemini-4-argon-medium' }), '4 Argon');
   assert.equal(parseModelAndVendor({ model: { display_name: 'Gemini 3 Pro (High)' } }).logoGlyph, '\ue146\ue147\ue148');
+  assert.equal(parseModelAndVendor({ model: { id: 'gpt-6.2-sol', display_name: 'GPT-6.2 Sol' } }).logoGlyph, '\ue149\ue14a\ue14b');
 });
 
 test('思考强度', () => {

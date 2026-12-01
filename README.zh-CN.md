@@ -12,6 +12,8 @@ Claude Code 和 Antigravity CLI 的状态栏：用量和重置时间一眼看清
 
 图里是 Claude Code 版。Antigravity CLI 版采用相同的排法，模型图标换成 Gemini（由于 Antigravity CLI 不提供提示缓存的到期时间，不显示 TMP 方块）。
 
+另有 omp（oh-my-pi）版：它是一个 omp 扩展，把同一套排法画在输入框下方，见 [INSTALL.zh-CN.md](INSTALL.zh-CN.md#omp-版)。
+
 想自己拖动试试，打开[在线演示](https://mokeryes.github.io/moker-hud/)。
 
 ## 安装
