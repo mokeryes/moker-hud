@@ -1,0 +1,173 @@
+{
+  "about": "Cell metrics of common terminal fonts. Each entry is one prebuilt Moker HUD font (font/prebuilt/, the first one is font/MokerHud.ttf). tools/setup.mjs measures the terminal's main font and installs the entry whose cell is nearest; 'fonts' only says which fonts the numbers were read from. Numbers are from the hhea table: units per em, ascender, descender, line gap, advance of the space; x_height and cap_height from OS/2. Rebuild all with: uv run --with fonttools --with skia-pathops python3 font/build_font.py --all",
+  "variants": [
+    {
+      "id": "default",
+      "family": "Moker HUD",
+      "file": "MokerHud.ttf",
+      "fonts": ["Maple Mono", "JetBrains Mono"],
+      "metrics": { "upm": 1000, "ascent": 1020, "descent": -300, "line_gap": 0, "advance": 600, "x_height": 550, "cap_height": 730 }
+    },
+    {
+      "id": "monaco",
+      "family": "Moker HUD Monaco",
+      "file": "prebuilt/MokerHud-Monaco.ttf",
+      "fonts": ["Monaco"],
+      "metrics": { "upm": 2048, "ascent": 2048, "descent": -512, "line_gap": 171, "advance": 1229, "x_height": 1117, "cap_height": 1552 }
+    },
+    {
+      "id": "menlo",
+      "family": "Moker HUD Menlo",
+      "file": "prebuilt/MokerHud-Menlo.ttf",
+      "fonts": ["Menlo", "DejaVu Sans Mono", "Hack"],
+      "metrics": { "upm": 2048, "ascent": 1901, "descent": -483, "line_gap": 0, "advance": 1233, "x_height": 1120, "cap_height": 1493 }
+    },
+    {
+      "id": "sf-mono",
+      "family": "Moker HUD SF Mono",
+      "file": "prebuilt/MokerHud-SFMono.ttf",
+      "fonts": ["SF Mono"],
+      "metrics": { "upm": 2048, "ascent": 1980, "descent": -432, "line_gap": 0, "advance": 1266, "x_height": 1077, "cap_height": 1443 }
+    },
+    {
+      "id": "fira-code",
+      "family": "Moker HUD Fira Code",
+      "file": "prebuilt/MokerHud-FiraCode.ttf",
+      "fonts": ["Fira Code"],
+      "metrics": { "upm": 1950, "ascent": 1800, "descent": -600, "line_gap": 0, "advance": 1200, "x_height": 1053, "cap_height": 1377 }
+    },
+    {
+      "id": "fira-code-gf",
+      "family": "Moker HUD Fira Code GF",
+      "file": "prebuilt/MokerHud-FiraCodeGF.ttf",
+      "fonts": ["Fira Code (Google Fonts build)"],
+      "metrics": { "upm": 2000, "ascent": 1980, "descent": -644, "line_gap": 0, "advance": 1200, "x_height": 1053, "cap_height": 1377 }
+    },
+    {
+      "id": "fira-mono",
+      "family": "Moker HUD Fira Mono",
+      "file": "prebuilt/MokerHud-FiraMono.ttf",
+      "fonts": ["Fira Mono"],
+      "metrics": { "upm": 1000, "ascent": 935, "descent": -265, "line_gap": 0, "advance": 600, "x_height": 527, "cap_height": 689 }
+    },
+    {
+      "id": "cascadia",
+      "family": "Moker HUD Cascadia",
+      "file": "prebuilt/MokerHud-Cascadia.ttf",
+      "fonts": ["Cascadia Code", "Cascadia Mono"],
+      "metrics": { "upm": 2048, "ascent": 1900, "descent": -480, "line_gap": 0, "advance": 1200, "x_height": 1060, "cap_height": 1420 }
+    },
+    {
+      "id": "source-code-pro",
+      "family": "Moker HUD Source Code Pro",
+      "file": "prebuilt/MokerHud-SourceCodePro.ttf",
+      "fonts": ["Source Code Pro"],
+      "metrics": { "upm": 1000, "ascent": 984, "descent": -273, "line_gap": 0, "advance": 600, "x_height": 486, "cap_height": 660 }
+    },
+    {
+      "id": "ibm-plex-mono",
+      "family": "Moker HUD IBM Plex Mono",
+      "file": "prebuilt/MokerHud-IBMPlexMono.ttf",
+      "fonts": ["IBM Plex Mono"],
+      "metrics": { "upm": 1000, "ascent": 1025, "descent": -275, "line_gap": 0, "advance": 600, "x_height": 516, "cap_height": 698 }
+    },
+    {
+      "id": "roboto-mono",
+      "family": "Moker HUD Roboto Mono",
+      "file": "prebuilt/MokerHud-RobotoMono.ttf",
+      "fonts": ["Roboto Mono"],
+      "metrics": { "upm": 2048, "ascent": 2146, "descent": -555, "line_gap": 0, "advance": 1229, "x_height": 1082, "cap_height": 1456 }
+    },
+    {
+      "id": "iosevka",
+      "family": "Moker HUD Iosevka",
+      "file": "prebuilt/MokerHud-Iosevka.ttf",
+      "fonts": ["Iosevka"],
+      "metrics": { "upm": 1000, "ascent": 965, "descent": -215, "line_gap": 70, "advance": 500, "x_height": 520, "cap_height": 735 }
+    },
+    {
+      "id": "ubuntu-mono",
+      "family": "Moker HUD Ubuntu Mono",
+      "file": "prebuilt/MokerHud-UbuntuMono.ttf",
+      "fonts": ["Ubuntu Mono"],
+      "metrics": { "upm": 1000, "ascent": 830, "descent": -170, "line_gap": 0, "advance": 500, "x_height": 520, "cap_height": 693 }
+    },
+    {
+      "id": "inconsolata",
+      "family": "Moker HUD Inconsolata",
+      "file": "prebuilt/MokerHud-Inconsolata.ttf",
+      "fonts": ["Inconsolata"],
+      "metrics": { "upm": 1000, "ascent": 859, "descent": -190, "line_gap": 0, "advance": 500, "x_height": 457, "cap_height": 623 }
+    },
+    {
+      "id": "courier-new",
+      "family": "Moker HUD Courier New",
+      "file": "prebuilt/MokerHud-CourierNew.ttf",
+      "fonts": ["Courier New", "Cousine"],
+      "metrics": { "upm": 2048, "ascent": 1705, "descent": -615, "line_gap": 0, "advance": 1229, "x_height": 866, "cap_height": 1170 }
+    },
+    {
+      "id": "google-sans-code",
+      "family": "Moker HUD Google Sans Code",
+      "file": "prebuilt/MokerHud-GoogleSansCode.ttf",
+      "fonts": ["Google Sans Code"],
+      "metrics": { "upm": 2000, "ascent": 1932, "descent": -572, "line_gap": 0, "advance": 1200, "x_height": 1047, "cap_height": 1432 }
+    },
+    {
+      "id": "geist-mono",
+      "family": "Moker HUD Geist Mono",
+      "file": "prebuilt/MokerHud-GeistMono.ttf",
+      "fonts": ["Geist Mono"],
+      "metrics": { "upm": 1000, "ascent": 1005, "descent": -295, "line_gap": 0, "advance": 600, "x_height": 530, "cap_height": 710 }
+    },
+    {
+      "id": "meslo-lg-s",
+      "family": "Moker HUD Meslo LG S",
+      "file": "prebuilt/MokerHud-MesloLGS.ttf",
+      "fonts": ["Meslo LG S"],
+      "metrics": { "upm": 2048, "ascent": 2001, "descent": -583, "line_gap": 0, "advance": 1233, "x_height": 1120, "cap_height": 1493 }
+    },
+    {
+      "id": "meslo-lg-m",
+      "family": "Moker HUD Meslo LG M",
+      "file": "prebuilt/MokerHud-MesloLGM.ttf",
+      "fonts": ["Meslo LG M"],
+      "metrics": { "upm": 2048, "ascent": 2101, "descent": -683, "line_gap": 0, "advance": 1233, "x_height": 1120, "cap_height": 1493 }
+    },
+    {
+      "id": "meslo-lg-l",
+      "family": "Moker HUD Meslo LG L",
+      "file": "prebuilt/MokerHud-MesloLGL.ttf",
+      "fonts": ["Meslo LG L"],
+      "metrics": { "upm": 2048, "ascent": 2301, "descent": -883, "line_gap": 0, "advance": 1233, "x_height": 1120, "cap_height": 1493 }
+    },
+    {
+      "id": "commit-mono",
+      "family": "Moker HUD Commit Mono",
+      "file": "prebuilt/MokerHud-CommitMono.ttf",
+      "fonts": ["Commit Mono"],
+      "metrics": { "upm": 1000, "ascent": 900, "descent": -200, "line_gap": 0, "advance": 600, "x_height": 540, "cap_height": 700 }
+    },
+    {
+      "id": "victor-mono",
+      "family": "Moker HUD Victor Mono",
+      "file": "prebuilt/MokerHud-VictorMono.ttf",
+      "fonts": ["Victor Mono"],
+      "metrics": { "upm": 1000, "ascent": 1100, "descent": -250, "line_gap": 0, "advance": 600, "x_height": 618, "cap_height": 800 }
+    },
+    {
+      "id": "monaspace",
+      "family": "Moker HUD Monaspace",
+      "file": "prebuilt/MokerHud-Monaspace.ttf",
+      "fonts": ["Monaspace Neon", "Monaspace Argon"],
+      "metrics": { "upm": 2000, "ascent": 1565, "descent": -435, "line_gap": 400, "advance": 1240, "x_height": 1027, "cap_height": 1460 }
+    },
+    {
+      "id": "noto-sans-mono",
+      "family": "Moker HUD Noto Sans Mono",
+      "file": "prebuilt/MokerHud-NotoSansMono.ttf",
+      "fonts": ["Noto Sans Mono"],
+      "metrics": { "upm": 1000, "ascent": 1069, "descent": -293, "line_gap": 0, "advance": 600, "x_height": 536, "cap_height": 714 }
+    }
+  ]
+}

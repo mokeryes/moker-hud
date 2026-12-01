@@ -1,8 +1,10 @@
 #!/usr/bin/env python3
 """生成 Moker HUD 字体：状态栏用的 62 个自定义字符。
 
-用法：
-    uv run --with fonttools --with skia-pathops python3 font/build_font.py [--base 终端主字体.ttf]
+用法（开发时用；用户安装时不需要运行它，仓库里带着生成好的字体）：
+    uv run --with fonttools --with skia-pathops python3 font/build_font.py --all          按 font/metrics.json 生成全部预制字体
+    uv run --with fonttools --with skia-pathops python3 font/build_font.py --base 主字体.ttf --print-metrics   读出一个字体的度量，用来往表里加
+    uv run --with fonttools --with skia-pathops python3 font/build_font.py --base 主字体.ttf --out 输出.ttf     给表里没有的字体单独生成一份
 
 字符表（一个字符格横向 8 等分、纵向 8 等分）：
     U+E110        时间线线身：上 1/8 高，整格宽
@@ -71,7 +73,7 @@ def read_metrics(path):
         ascent=hhea.ascent,
         descent=hhea.descent,
         line_gap=hhea.lineGap,
-        advance=f["hmtx"]["space"][0],
+        advance=f["hmtx"][f.getBestCmap().get(0x20, "space")][0],
         x_height=getattr(os2, "sxHeight", 0) or 0,
         cap_height=getattr(os2, "sCapHeight", 0) or 0,
     )
@@ -166,7 +168,8 @@ def icon_block(cells, icons, adv, bottom, top, cell_bottom, cell_top):
     return out
 
 
-def build(m, out):
+def build(m, out, family="Moker HUD"):
+    ps = family.replace(" ", "")  # PostScript 名里不能有空格
     adv = m["advance"]
     # 字符格：行间距上下平分
     bottom = m["descent"] - m["line_gap"] / 2
@@ -246,12 +249,12 @@ def build(m, out):
     fb.setupHorizontalHeader(ascent=m["ascent"], descent=m["descent"], lineGap=m["line_gap"])
     # macOS 要求完整的名称记录（全名和 PostScript 名），缺了字体会注册失败、显示成方框问号
     fb.setupNameTable({
-        "familyName": "Moker HUD",
+        "familyName": family,
         "styleName": "Regular",
-        "uniqueFontIdentifier": "MokerHUD-Regular;1.7",
-        "fullName": "Moker HUD Regular",
-        "psName": "MokerHUD-Regular",
-        "version": "Version 1.7",
+        "uniqueFontIdentifier": f"{ps}-Regular;1.8",
+        "fullName": f"{family} Regular",
+        "psName": f"{ps}-Regular",
+        "version": "Version 1.8",
         "copyright": "Copyright 2026 mokeryes. Badge letterforms derived from Maple Mono, " + LETTERS["source"]["copyright"],
         "licenseDescription": "This Font Software is licensed under the SIL Open Font License, Version 1.1.",
         "licenseInfoURL": "https://openfontlicense.org",
@@ -271,10 +274,24 @@ def build(m, out):
 if __name__ == "__main__":
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--base", help="终端主字体文件，度量从它读取")
+    ap.add_argument("--all", action="store_true", help="按 font/metrics.json 把预制字体全部重新生成")
+    ap.add_argument("--family", default="Moker HUD", help="生成的字体的家族名（和 --base 一起用）")
+    ap.add_argument("--print-metrics", action="store_true", help="只打印 --base 的度量（往 metrics.json 里加字体时用），不生成")
     ap.add_argument("--out", default=str(Path(__file__).with_name("MokerHud.ttf")))
     ap.add_argument("--scale-width", type=float, default=1.0, help="终端把字距调成了原来的多少倍（没调过是 1）")
     ap.add_argument("--scale-height", type=float, default=1.0, help="终端把行距调成了原来的多少倍（没调过是 1）")
     args = ap.parse_args()
+    if args.print_metrics:
+        print(json.dumps(read_metrics(args.base)))
+        raise SystemExit
+    if args.all:
+        here = Path(__file__).parent
+        table = json.loads((here / "metrics.json").read_text(encoding="utf8"))
+        (here / "prebuilt").mkdir(exist_ok=True)
+        for v in table["variants"]:
+            info = build(dict(v["metrics"]), str(here / v["file"]), v["family"])
+            print(f"{v['family']:28s} {v['file']:40s} 字符格 {info['cell']}")
+        raise SystemExit
     metrics = dict(read_metrics(args.base) if args.base else DEFAULT)
     # 终端调过行距 / 字距：字符格变大或变小了，字形要跟着变。多出来的高度上下各分一半（终端通常把文字放在格子正中）
     if args.scale_width != 1.0:
@@ -283,7 +300,7 @@ if __name__ == "__main__":
         extra = (metrics["ascent"] - metrics["descent"] + metrics["line_gap"]) * (args.scale_height - 1.0)
         metrics["ascent"] = round(metrics["ascent"] + extra / 2)
         metrics["descent"] = round(metrics["descent"] - extra / 2)
-    info = build(metrics, args.out)
+    info = build(metrics, args.out, args.family)
     print(f"已生成 {args.out}")
     print(f"度量 {metrics}")
     print(f"字符格 {info['cell']}，细线下边缘 y={info['split']}，出血 {info['bleed']}，字符数 {info['glyphs']}")
