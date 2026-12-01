@@ -206,7 +206,7 @@ test('缓存方块：热 → 逐渐变淡 → 最后几分钟警示 → 失效�
 
 test('转速表：倍速 = 最近的消耗速度 ÷ 刚好撑到重置的速度', () => {
   const H5 = 5 * 3600, t0 = Date.UTC(2026, 0, 1);
-  const histFile = path.join(tmp, 'moker-hud', 'usage-history.json');
+  const histFile = core.usageHistoryFile('default');
   const at = (sec) => { process.env.MOKER_HUD_NOW = String(t0 + sec * 1000); };
   fs.rmSync(histFile, { force: true });
 
@@ -226,7 +226,7 @@ test('转速表：倍速 = 最近的消耗速度 ÷ 刚好撑到重置的速度'
   // 用量变小 = 窗口重置：旧历史作废，不会算出负的速度
   at(300 + 1400);
   assert.ok(burnSpeed('h5', 2, 99, H5) >= 0);
-  assert.equal(JSON.parse(fs.readFileSync(histFile, 'utf8')).h5.length, 1);
+  assert.equal(JSON.parse(fs.readFileSync(histFile, 'utf8')).h5.hist.length, 1);
   // 边界
   assert.equal(burnSpeed('h5', 100, 40, H5), Infinity);
   assert.equal(burnSpeed('h5', 50, null, H5), 0);
@@ -301,4 +301,52 @@ test('界面语言：MOKER_HUD_LANG 优先，其次 LANG 等变量；英文的�
   assert.equal(ago({ MOKER_HUD_LANG: 'zh' }, 200), '3 分钟前');
   assert.equal(ago({ LANG: 'zh_CN.UTF-8' }, 200), '3 分钟前');
   assert.equal(ago({ MOKER_HUD_LANG: 'en', LANG: 'zh_CN.UTF-8' }, 200), '3m ago'); // 直接指定的优先
+});
+
+test('转速表：不同的额度各记各的历史，互不影响', () => {
+  const D7 = 7 * 86400, t0 = Date.UTC(2026, 0, 2), reset = t0 + 3 * 86400e3;
+  const at = (sec) => { process.env.MOKER_HUD_NOW = String(t0 + sec * 1000); };
+  const rem = (sec) => ((reset - (t0 + sec * 1000)) / 1000 / D7) * 100;
+  for (const scope of ['omp:openai-codex:a', 'omp:xai-oauth:b', 'alone']) fs.rmSync(core.usageHistoryFile(scope), { force: true });
+  // ChatGPT 的周额度 20%、Grok 的 70%，交替采样两个小时，两边都没再用
+  for (let sec = 0; sec <= 7200; sec += 600) {
+    at(sec);
+    burnSpeed('d7', 20, rem(sec), D7, { scope: 'omp:openai-codex:a', resetAt: reset });
+    burnSpeed('d7', 70, rem(sec), D7, { scope: 'omp:xai-oauth:b', resetAt: reset });
+  }
+  at(7800);
+  // 各看各的历史：都是“最近没在用”。混在一起的话，20 → 70 会被当成两小时里用掉了 50%
+  assert.equal(burnSpeed('d7', 20, rem(7800), D7, { scope: 'omp:openai-codex:a', resetAt: reset }), 0);
+  assert.equal(burnSpeed('d7', 70, rem(7800), D7, { scope: 'omp:xai-oauth:b', resetAt: reset }), 0);
+  // 对照：只有一份历史、数值来回跳的时候，确实会算出很高的速度
+  fs.rmSync(core.usageHistoryFile('mixed'), { force: true });
+  for (let sec = 0; sec <= 7200; sec += 600) { at(sec); burnSpeed('d7', 20, rem(sec), D7, { scope: 'mixed', resetAt: reset }); }
+  at(7800);
+  assert.ok(burnSpeed('d7', 70, rem(7800), D7, { scope: 'mixed', resetAt: reset }) > 1);
+  process.env.MOKER_HUD_NOW = String(Date.UTC(2026, 0, 1));
+});
+
+test('转速表：重置时刻变了就是新的窗口，即使用量没有变小', () => {
+  const H5 = 5 * 3600, t0 = Date.UTC(2026, 0, 3), scope = 'reset-test';
+  const at = (sec) => { process.env.MOKER_HUD_NOW = String(t0 + sec * 1000); };
+  fs.rmSync(core.usageHistoryFile(scope), { force: true });
+  const reset1 = t0 + 1000e3;
+  at(0); burnSpeed('h5', 40, 10, H5, { scope, resetAt: reset1 });
+  at(600); burnSpeed('h5', 40, 6, H5, { scope, resetAt: reset1 + 3000 }); // 同一个窗口：时刻只差几秒
+  assert.equal(JSON.parse(fs.readFileSync(core.usageHistoryFile(scope), 'utf8')).h5.hist.length, 2);
+  // 新窗口，一上来就用到了 45%（比旧窗口最后一次还高）：旧历史不能接着用
+  const reset2 = reset1 + H5 * 1000;
+  at(1300);
+  const s = burnSpeed('h5', 45, 99, H5, { scope, resetAt: reset2 });
+  const rec = JSON.parse(fs.readFileSync(core.usageHistoryFile(scope), 'utf8')).h5;
+  assert.equal(rec.hist.length, 1);
+  assert.equal(rec.reset, reset2);
+  // 速度按新窗口到目前为止的平均算：1% 的时间里用了 45%
+  assert.ok(Math.abs(s - (45 / (H5 * 0.01)) / (55 / (H5 * 0.99))) < 1e-6, String(s));
+  // 秒、毫秒、ISO 三种写法是同一个时刻
+  assert.equal(core.resetAtMs(1767230000), 1767230000000);
+  assert.equal(core.resetAtMs(1767230000000), 1767230000000);
+  assert.equal(core.resetAtMs('2026-01-01T01:13:20.000Z'), 1767230000000);
+  assert.equal(core.resetAtMs(undefined), null);
+  process.env.MOKER_HUD_NOW = String(Date.UTC(2026, 0, 1));
 });
