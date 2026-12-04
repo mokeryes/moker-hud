@@ -89,6 +89,7 @@ moker-hud 里的模型 logo、重置时间线、上下文 / 5H / 7D 徽章和图
 | Victor Mono | `Moker HUD Victor Mono` |
 | Monaspace Neon、Monaspace Argon | `Moker HUD Monaspace` |
 | Noto Sans Mono | `Moker HUD Noto Sans Mono` |
+| OpenMono、OpenMono Nerd | `Moker HUD OpenMono` |
 
 ## 安装
 

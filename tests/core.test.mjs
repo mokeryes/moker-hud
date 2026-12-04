@@ -73,6 +73,12 @@ test('模型名带版本号', () => {
   assert.equal(grok.logoGlyph, '\ue14c\ue14d\ue14e');
   assert.equal(grok.shortName, '5 Fast');
   assert.equal(parseModelAndVendor({ model: { id: 'grok-5', display_name: 'Grok 5' } }).shortName, '5');
+  const mm = parseModelAndVendor({ model: { id: 'MiniMax-M4', display_name: 'MiniMax-M4' } });
+  assert.equal(mm.logoGlyph, '\ue152\ue153\ue154');
+  assert.equal(mm.logoChar, '≈');
+  assert.deepEqual(mm.logoRGB, [244, 65, 92]);
+  assert.equal(mm.shortName, 'M4');
+  assert.equal(parseModelAndVendor({ model: { id: 'MiniMax-M2' } }).shortName, 'M2');
 });
 
 test('思考强度', () => {

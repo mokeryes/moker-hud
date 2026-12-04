@@ -168,6 +168,13 @@
       "file": "prebuilt/MokerHud-NotoSansMono.ttf",
       "fonts": ["Noto Sans Mono"],
       "metrics": { "upm": 1000, "ascent": 1069, "descent": -293, "line_gap": 0, "advance": 600, "x_height": 536, "cap_height": 714 }
+    },
+    {
+      "id": "openmono",
+      "family": "Moker HUD OpenMono",
+      "file": "prebuilt/MokerHud-OpenMono.ttf",
+      "fonts": ["OpenMono", "OpenMono Nerd"],
+      "metrics": { "upm": 1000, "ascent": 965, "descent": -220, "line_gap": 65, "advance": 600, "x_height": 520, "cap_height": 690 }
     }
   ]
 }
