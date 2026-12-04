@@ -88,6 +88,103 @@ export function composerShape(color) {
   };
 }
 
+// omp 自带的 MiniMax Token Plan 用量提供方只认国际版 minimax-code（can1357/oh-my-pi#12448），
+// 国内版 minimax-code-cn 登录后 omp 根本不发请求，状态栏也就没有 5H / 7D 条。
+// 这里用扩展的 provider 覆盖给它补一个：凭据由 omp 交给 fetchUsage，报告由 omp 缓存、写历史，
+// 状态栏读的还是 omp 的 usage.reports()。上游支持 minimax-code-cn 之后把这一段删掉即可。
+const CN_PROVIDER = 'minimax-code-cn';
+const CN_BASE = 'https://api.minimaxi.com';
+const REMAINS_PATH = '/v1/token_plan/remains';
+const HOUR_MS = 3600e3;
+const finite = (x) => (typeof x === 'number' && Number.isFinite(x) ? x : undefined);
+// 接口给的时间戳：秒或毫秒都认（和 omp 的换算一致）
+const epochMs = (x) => { const n = finite(x); if (n === undefined || n <= 0) return undefined; return n < 1e12 ? n * 1000 : n; };
+const statusOf = (used) => (used === undefined ? 'unknown' : used >= 1 ? 'exhausted' : used >= 0.9 ? 'warning' : 'ok');
+
+// interval 窗口的标识：整小时写小时数，否则写分钟数；量不出来就只叫 interval
+function intervalWindow(ms) {
+  if (ms === undefined || ms <= 0) return { id: 'interval', label: 'Interval' };
+  if (ms % HOUR_MS === 0) return { id: `${ms / HOUR_MS}h`, label: `${ms / HOUR_MS} Hour` };
+  const min = Math.round(ms / 60000);
+  return min > 0 ? { id: `${min}m`, label: `${min} Minute` } : { id: 'interval', label: 'Interval' };
+}
+
+function tokenPlanBucket(raw) {
+  if (!raw || typeof raw !== 'object') return null;
+  const modelName = typeof raw.model_name === 'string' ? raw.model_name.trim() : '';
+  if (!modelName) return null;
+  return {
+    modelName,
+    intervalStart: epochMs(raw.start_time), intervalEnd: epochMs(raw.end_time),
+    intervalRemainingPercent: finite(raw.current_interval_remaining_percent), intervalTotalCount: finite(raw.current_interval_total_count),
+    intervalUsageCount: finite(raw.current_interval_usage_count), intervalStatus: finite(raw.current_interval_status),
+    weeklyStart: epochMs(raw.weekly_start_time), weeklyEnd: epochMs(raw.weekly_end_time),
+    weeklyRemainingPercent: finite(raw.current_weekly_remaining_percent), weeklyTotalCount: finite(raw.current_weekly_total_count),
+    weeklyUsageCount: finite(raw.current_weekly_usage_count), weeklyStatus: finite(raw.current_weekly_status),
+  };
+}
+
+function tokenPlanLimit({ provider, bucket, windowId, windowLabel, durationMs, resetsAt, remainingPercent, windowStatus, usageCount, totalCount, accountId }) {
+  // 窗口状态 2 是“已用满”，此时不看剩余百分比
+  const used = windowStatus === 2 ? 1 : remainingPercent === undefined ? undefined : Math.min(1, Math.max(0, (100 - remainingPercent) / 100));
+  if (used === undefined) return null;
+  const name = bucket.modelName;
+  return {
+    id: `${name}:${windowId}`,
+    label: `${name.charAt(0).toUpperCase()}${name.slice(1)} ${windowLabel}`,
+    // general 桶是整个账号共用的，其余按模型分
+    scope: { provider, ...(accountId ? { accountId } : {}), ...(name === 'general' ? { shared: true } : { modelId: name }), windowId },
+    window: { id: windowId, label: windowLabel, ...(durationMs !== undefined && durationMs > 0 ? { durationMs } : {}), ...(resetsAt ? { resetsAt } : {}) },
+    amount: { used: used * 100, usedFraction: used, remaining: 100 - used * 100, remainingFraction: 1 - used, unit: 'percent' },
+    status: statusOf(used),
+    ...(totalCount !== undefined && totalCount > 0 ? { notes: [`Requests: ${usageCount ?? 0}/${totalCount}`] } : {}),
+  };
+}
+
+// /v1/token_plan/remains 的响应 → omp 的用量报告；看不懂或没有额度时返回 null
+export function tokenPlanReport(payload, { provider = CN_PROVIDER, accountId, now = Date.now() } = {}) {
+  if (!payload || typeof payload !== 'object' || finite(payload.base_resp?.status_code) !== 0 || !Array.isArray(payload.model_remains)) return null;
+  const limits = [], models = [], unavailableModels = [];
+  for (const raw of payload.model_remains) {
+    const bucket = tokenPlanBucket(raw);
+    if (!bucket) continue;
+    models.push(bucket.modelName);
+    // 次数为 0 且状态是 3：这个模型没有套餐额度，不画
+    if (bucket.intervalTotalCount === 0 && bucket.weeklyTotalCount === 0 && bucket.intervalStatus === 3 && bucket.weeklyStatus === 3) { unavailableModels.push(bucket.modelName); continue; }
+    const intervalMs = bucket.intervalStart !== undefined && bucket.intervalEnd !== undefined ? bucket.intervalEnd - bucket.intervalStart : undefined;
+    const weeklyMs = bucket.weeklyStart !== undefined && bucket.weeklyEnd !== undefined ? bucket.weeklyEnd - bucket.weeklyStart : undefined;
+    const interval = intervalWindow(intervalMs);
+    for (const limit of [
+      tokenPlanLimit({ provider, bucket, windowId: interval.id, windowLabel: interval.label, durationMs: intervalMs, resetsAt: bucket.intervalEnd,
+        remainingPercent: bucket.intervalRemainingPercent, windowStatus: bucket.intervalStatus, usageCount: bucket.intervalUsageCount, totalCount: bucket.intervalTotalCount, accountId }),
+      tokenPlanLimit({ provider, bucket, windowId: '7d', windowLabel: '7 Day', durationMs: weeklyMs, resetsAt: bucket.weeklyEnd,
+        remainingPercent: bucket.weeklyRemainingPercent, windowStatus: bucket.weeklyStatus, usageCount: bucket.weeklyUsageCount, totalCount: bucket.weeklyTotalCount, accountId }),
+    ]) if (limit) limits.push(limit);
+  }
+  if (!limits.length) return null;
+  return { provider, fetchedAt: now, limits,
+    metadata: { source: 'moker-hud:minimax-token-plan', models, ...(unavailableModels.length ? { unavailableModels } : {}), ...(accountId ? { accountId } : {}) } };
+}
+
+export const minimaxCnUsage = {
+  id: CN_PROVIDER,
+  cacheVersion: 1, // 内置的没有 cacheVersion：没加载这个扩展的进程不会读到这份报告，反之亦然
+  supports: (params) => params?.provider === CN_PROVIDER && params.credential?.type === 'api_key' && Boolean(params.credential?.apiKey),
+  async fetchUsage(params, host = {}) {
+    try {
+      const base = (params.baseUrl?.trim() || CN_BASE).replace(/\/+$/, '').replace(/\/v1$/, '').replace(/\/anthropic$/, '');
+      const res = await (host.fetch ?? fetch)(`${base}${REMAINS_PATH}`, {
+        headers: { Accept: 'application/json', Authorization: `Bearer ${params.credential.apiKey}` }, signal: params.signal,
+      });
+      if (!res.ok) { host.logger?.warn?.('moker-hud: MiniMax Token Plan usage fetch failed', { status: res.status }); return null; }
+      return tokenPlanReport(await res.json(), { provider: params.provider, accountId: params.credential.accountId });
+    } catch (e) {
+      host.logger?.warn?.('moker-hud: MiniMax Token Plan usage request failed', { error: e?.name });
+      return null; // 拿不到就不画，不影响状态栏的其它部分
+    }
+  },
+};
+
 export default function mokerOmpHud(pi) {
   pi.setLabel?.('moker-hud');
   let ctx = null, timer = null;
@@ -100,6 +197,8 @@ export default function mokerOmpHud(pi) {
   // 输入框样式：注册之后出现在 omp 的 Appearance → Composer Shape 里；默认直接用上，MOKER_HUD_COMPOSER=0 则只注册不启用
   const useShape = process.env.MOKER_HUD_COMPOSER !== '0';
   try { pi.registerComposerShape(composerShape(() => accent)); } catch (e) { if (debugFile) try { fs.writeFileSync(`${debugFile}.shape-error`, String(e?.stack || e)); } catch {} }
+  // 国内版 MiniMax 编程套餐的额度：覆盖 omp 内置的（没有的）用量提供方；旧版本 omp 没有 registerProvider 就跳过
+  try { pi.registerProvider?.(CN_PROVIDER, { usage: minimaxCnUsage }); } catch (e) { if (debugFile) try { fs.writeFileSync(`${debugFile}.provider-error`, String(e?.stack || e)); } catch {} }
 
   // 输入框里的光标是终端自己的光标，颜色由终端决定。用 OSC 12 把它改成和边框一样的颜色，退出时用 OSC 112 还给终端
   function setCursor(rgb) {
