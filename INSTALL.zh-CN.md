@@ -109,6 +109,7 @@ omp（oh-my-pi）没有状态栏命令，所以在它那里 moker-hud 是一个 
   ```
 - 输入框：扩展注册了一个叫“Moker HUD”的输入框样式并切换过去：一圈圆角边框，颜色和模型图标一致（GPT 是绿色，Grok 是白色，MiniMax 是红色），左边和下面的状态栏对齐，里面不带 omp 的状态栏。输入框里的光标是终端自己的光标，扩展把它的颜色设成一样的（OSC 12），omp 退出时还给终端（OSC 112）。它不改用户设置里保存的样式。想保留自己的样式和光标颜色，用 `MOKER_HUD_COMPOSER=0` 启动 omp；这时仍然可以在 Appearance → Composer Shape 里选它。更新之后第一次启动，可能还会先画一次 omp 自带的边框。
 - 5H / 7D 额度：取自 omp 对当前模型所在服务商的用量报告，所以只有会报告这两个窗口的订阅登录才有。ChatGPT 订阅只报告周额度，所以只显示 7D 这一根。Grok 订阅（SuperGrok、X Premium）报告的是每周的额度，也画成 7D 这一根；xAI 按月度配额计费的账号没有额度条。用 API key 时没有额度条。
+- MiniMax 编程套餐（中国大陆，`minimax-code-cn`）：这种登录是 API key，而 omp 自带的用量提供方只覆盖国际版套餐（[can1357/oh-my-pi#12448](https://github.com/can1357/oh-my-pi/issues/12448)）。所以扩展自己给 `minimax-code-cn` 注册了一个用量提供方，从 MiniMax（`/v1/token_plan/remains`）读套餐的 5 小时和 7 天窗口；omp 像对待内置提供方一样缓存这份报告，`omp usage` 和 `/usage` 里也能看到。等 omp 支持 `minimax-code-cn` 之后，把 `omp/moker-omp-hud.mjs` 里那一段删掉即可。
 - 提示缓存方块（`TMP`）：不显示。omp 没有把缓存的寿命和到期时间提供给扩展（在 omp 19.4.0 上确认过），而且用 ChatGPT 登录时缓存没有固定的寿命，没有可以倒计时的东西。
 - 花费、token 和速度：花费和 token 总数是 omp 自己的会话统计；速度是最近一条回复的输出 token 数，除以从第一个 token 到结束的用时。
 - 模型图标：装了自带字体时，GPT 模型显示 3 格宽的 OpenAI logo（`U+E149–U+E14B`），Grok 模型显示 Grok logo（`U+E14C–U+E14E`），MiniMax 模型显示 MiniMax logo（`U+E152–U+E154`）；没装字体时分别是 `❂`、`◐` 和 `≈`。

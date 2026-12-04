@@ -42,6 +42,7 @@ moker-hud 里的模型 logo、重置时间线、上下文 / 5H / 7D 徽章和图
 | Antigravity CLI | Google AI 订阅 | 状态栏 | 5 小时、7 天 |
 | omp（oh-my-pi） | ChatGPT 订阅 | 扩展，带一个和模型图标同色的输入框 | 周额度 |
 | omp（oh-my-pi） | Grok 订阅 | 扩展，带一个和模型图标同色的输入框 | 周额度 |
+| omp（oh-my-pi） | MiniMax 编程套餐（中国大陆） | 扩展，带一个和模型图标同色的输入框 | 5 小时、7 天 |
 
 ## 终端适配
 

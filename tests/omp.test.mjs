@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 process.env.MOKER_HUD_FONT = '1';
 process.env.MOKER_HUD_LOGOS = ''; // 不受本机彩蛋设置的影响
 process.env.MOKER_HUD_NOW = String(Date.UTC(2026, 0, 1));
-const { rateLimitsFromReports, sessionTotals } = await import('../omp/moker-omp-hud.mjs');
+const { rateLimitsFromReports, sessionTotals, tokenPlanReport, minimaxCnUsage } = await import('../omp/moker-omp-hud.mjs');
 const { renderHud, visualWidth } = await import('../lib/core.mjs');
 
 const limit = (windowId, used, extra = {}) => ({ id: windowId, label: windowId, scope: { provider: 'openai-codex', windowId, ...extra.scope },
@@ -158,4 +158,67 @@ test('omp 换模型：不显示上一个模型的额度，晚回来的旧报告�
   }
   assert.equal(o.shown(), gpt);
   await o.emit('session_shutdown');
+});
+
+// 国内版 MiniMax 编程套餐的额度：/v1/token_plan/remains 的响应 → omp 的用量报告
+const remains = (bucket = {}, payload = {}) => ({ base_resp: { status_code: 0 }, model_remains: [{
+  model_name: 'general', start_time: 1796370000, end_time: 1796388000, // 5 小时
+  current_interval_remaining_percent: 100, current_interval_total_count: 100, current_interval_usage_count: 0, current_interval_status: 1,
+  weekly_start_time: 1796360000, weekly_end_time: 1796964800, // 7 天
+  current_weekly_remaining_percent: 35, current_weekly_total_count: 1000, current_weekly_usage_count: 650, current_weekly_status: 1,
+  ...bucket }], ...payload });
+
+test('MiniMax 国内版 Token Plan：5 小时和 7 天两个窗口，状态栏认得', () => {
+  const report = tokenPlanReport(remains(), { now: 1 });
+  assert.equal(report.provider, 'minimax-code-cn');
+  assert.deepEqual(report.limits.map((l) => [l.id, l.scope.windowId, l.window.durationMs, l.amount.usedFraction, l.status]),
+    [['general:5h', '5h', 5 * 3600e3, 0, 'ok'], ['general:7d', '7d', 7 * 86400e3, 0.65, 'ok']]);
+  assert.equal(report.limits[0].scope.shared, true); // general 桶是整个账号共用的
+  const limits = rateLimitsFromReports([report], 'minimax-code-cn', 'MiniMax-M4');
+  assert.equal(limits.five_hour.used_percentage, 0);
+  assert.equal(limits.seven_day.used_percentage, 65);
+});
+
+test('MiniMax 国内版 Token Plan：interval 不是整小时就按分钟写标识；按模型分的桶只算当前模型', () => {
+  const half = tokenPlanReport(remains({ end_time: 1796370000 + 90 * 60 })).limits[0];
+  assert.equal(half.window.id, '90m');
+  assert.equal(tokenPlanReport(remains({ start_time: 0, end_time: 0 })).limits[0].window.id, 'interval');
+  const perModel = tokenPlanReport(remains({ model_name: 'MiniMax-M4' }));
+  assert.equal(perModel.limits[0].scope.modelId, 'MiniMax-M4');
+  assert.equal(rateLimitsFromReports([perModel], 'minimax-code-cn', 'MiniMax-M4').five_hour.used_percentage, 0);
+  assert.equal(rateLimitsFromReports([perModel], 'minimax-code-cn', 'MiniMax-M2'), null); // 别的模型的不算
+});
+
+test('MiniMax 国内版 Token Plan：接口报错、没有额度、窗口用满时都不画错', () => {
+  assert.equal(tokenPlanReport(remains({}, { base_resp: { status_code: 1004 } })), null);
+  assert.equal(tokenPlanReport({ base_resp: { status_code: 0 } }), null);
+  assert.equal(tokenPlanReport(null), null);
+  // 次数为 0 且状态是 3：没有套餐额度
+  const none = tokenPlanReport(remains({ current_interval_total_count: 0, current_weekly_total_count: 0, current_interval_status: 3, current_weekly_status: 3 }));
+  assert.equal(none, null);
+  // 状态 2 是用满：此时不看剩余百分比
+  assert.equal(tokenPlanReport(remains({ current_interval_status: 2 })).limits[0].amount.usedFraction, 1);
+  // 两种模型混在一起：没有额度的那个只记在 metadata 里
+  const mixed = tokenPlanReport({ base_resp: { status_code: 0 }, model_remains: [...remains().model_remains,
+    { model_name: 'MiniMax-M2', current_interval_total_count: 0, current_weekly_total_count: 0, current_interval_status: 3, current_weekly_status: 3 }] });
+  assert.deepEqual(mixed.metadata.unavailableModels, ['MiniMax-M2']);
+  assert.equal(mixed.limits.length, 2);
+});
+
+test('MiniMax 国内版 Token Plan：只在 minimax-code-cn 的 api_key 凭据上生效，取不到就返回 null', async () => {
+  const key = { type: 'api_key', apiKey: 'k' };
+  assert.equal(minimaxCnUsage.supports({ provider: 'minimax-code-cn', credential: key }), true);
+  assert.equal(minimaxCnUsage.supports({ provider: 'minimax-code', credential: key }), false);
+  assert.equal(minimaxCnUsage.supports({ provider: 'minimax-code-cn', credential: { type: 'oauth' } }), false);
+  const seen = [];
+  const ok = (body) => ({ ok: true, json: async () => body });
+  const params = { provider: 'minimax-code-cn', credential: key, baseUrl: 'https://api.minimaxi.com/anthropic' };
+  const report = await minimaxCnUsage.fetchUsage(params, { fetch: async (url, init) => { seen.push([url, init.headers.Authorization]); return ok(remains()); } });
+  assert.equal(report.limits.length, 2);
+  assert.deepEqual(seen[0], ['https://api.minimaxi.com/v1/token_plan/remains', 'Bearer k']);
+  const bare = await minimaxCnUsage.fetchUsage({ ...params, baseUrl: undefined }, { fetch: async (url) => { seen.push([url]); return ok(remains()); } });
+  assert.equal(bare.limits.length, 2);
+  assert.equal(seen[1][0], 'https://api.minimaxi.com/v1/token_plan/remains');
+  assert.equal(await minimaxCnUsage.fetchUsage(params, { fetch: async () => ({ ok: false, status: 401 }) }), null);
+  assert.equal(await minimaxCnUsage.fetchUsage(params, { fetch: async () => { throw new Error('offline'); } }), null);
 });
