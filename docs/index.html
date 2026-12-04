@@ -393,8 +393,8 @@ function texts() {
   $('scenes').innerHTML = Object.entries(scenes).map(([key, [name]]) => `<button data-s="${key}">${L(...name)}</button>`).join('');
   $('modes').innerHTML = `<button data-f="1">${L('自带字体', 'Bundled font')}</button><button data-f="0">${L('标准字符', 'Standard characters')}</button>`;
   for (const [id, label] of Object.entries(ARIA)) $(id).setAttribute('aria-label', L(...label));
-  $('foot').innerHTML = L('图标轮廓取自 <a href="https://github.com/subframe7536/maple-font">Maple Mono</a>（OFL 1.1）。Claude、Gemini、OpenAI、Grok 的 logo 分别是 Anthropic、Google、OpenAI、xAI 的商标。',
-    'Icon outlines are from <a href="https://github.com/subframe7536/maple-font">Maple Mono</a> (OFL 1.1). The Claude, Gemini, OpenAI and Grok logos are trademarks of Anthropic, Google, OpenAI and xAI.');
+  $('foot').innerHTML = L('图标轮廓取自 <a href="https://github.com/subframe7536/maple-font">Maple Mono</a>（OFL 1.1）。Claude、Gemini、OpenAI、Grok、MiniMax 的 logo 分别是 Anthropic、Google、OpenAI、xAI、MiniMax 的商标。',
+    'Icon outlines are from <a href="https://github.com/subframe7536/maple-font">Maple Mono</a> (OFL 1.1). The Claude, Gemini, OpenAI, Grok and MiniMax logos are trademarks of Anthropic, Google, OpenAI, xAI and MiniMax.');
 }
 
 function render() {

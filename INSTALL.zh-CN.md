@@ -107,11 +107,11 @@ omp（oh-my-pi）没有状态栏命令，所以在它那里 moker-hud 是一个 
     rightSegments: []
     showHookStatus: false
   ```
-- 输入框：扩展注册了一个叫“Moker HUD”的输入框样式并切换过去：一圈圆角边框，颜色和模型图标一致（GPT 是绿色，Grok 是白色），左边和下面的状态栏对齐，里面不带 omp 的状态栏。输入框里的光标是终端自己的光标，扩展把它的颜色设成一样的（OSC 12），omp 退出时还给终端（OSC 112）。它不改用户设置里保存的样式。想保留自己的样式和光标颜色，用 `MOKER_HUD_COMPOSER=0` 启动 omp；这时仍然可以在 Appearance → Composer Shape 里选它。更新之后第一次启动，可能还会先画一次 omp 自带的边框。
+- 输入框：扩展注册了一个叫“Moker HUD”的输入框样式并切换过去：一圈圆角边框，颜色和模型图标一致（GPT 是绿色，Grok 是白色，MiniMax 是红色），左边和下面的状态栏对齐，里面不带 omp 的状态栏。输入框里的光标是终端自己的光标，扩展把它的颜色设成一样的（OSC 12），omp 退出时还给终端（OSC 112）。它不改用户设置里保存的样式。想保留自己的样式和光标颜色，用 `MOKER_HUD_COMPOSER=0` 启动 omp；这时仍然可以在 Appearance → Composer Shape 里选它。更新之后第一次启动，可能还会先画一次 omp 自带的边框。
 - 5H / 7D 额度：取自 omp 对当前模型所在服务商的用量报告，所以只有会报告这两个窗口的订阅登录才有。ChatGPT 订阅只报告周额度，所以只显示 7D 这一根。Grok 订阅（SuperGrok、X Premium）报告的是每周的额度，也画成 7D 这一根；xAI 按月度配额计费的账号没有额度条。用 API key 时没有额度条。
 - 提示缓存方块（`TMP`）：不显示。omp 没有把缓存的寿命和到期时间提供给扩展（在 omp 19.4.0 上确认过），而且用 ChatGPT 登录时缓存没有固定的寿命，没有可以倒计时的东西。
 - 花费、token 和速度：花费和 token 总数是 omp 自己的会话统计；速度是最近一条回复的输出 token 数，除以从第一个 token 到结束的用时。
-- 模型图标：装了自带字体时，GPT 模型显示 3 格宽的 OpenAI logo（`U+E149–U+E14B`），Grok 模型显示 Grok logo（`U+E14C–U+E14E`）；没装字体时分别是 `❂` 和 `◐`。
+- 模型图标：装了自带字体时，GPT 模型显示 3 格宽的 OpenAI logo（`U+E149–U+E14B`），Grok 模型显示 Grok logo（`U+E14C–U+E14E`），MiniMax 模型显示 MiniMax logo（`U+E152–U+E154`）；没装字体时分别是 `❂`、`◐` 和 `≈`。
 
 ## 适用范围
 
@@ -163,6 +163,7 @@ Linux 和 Windows 完全没有测试过。在 tmux 这类复用器里，状态�
 | Victor Mono | `Moker HUD Victor Mono` | 0.600 × 1.350 |
 | Monaspace Neon, Monaspace Argon | `Moker HUD Monaspace` | 0.620 × 1.200 |
 | Noto Sans Mono | `Moker HUD Noto Sans Mono` | 0.600 × 1.362 |
+| OpenMono, OpenMono Nerd | `Moker HUD OpenMono` | 0.600 × 1.250 |
 
 这些数字在 `font/metrics.json` 里。表里没有的主字体会用最接近的那一份；安装器会说明差多少（`fit`：`exact` 完全吻合、`close` 接近、`approximate` 大致）。大致吻合时，徽章可能比条略高或略矮。同一个字体名在不同的发布版本里字符格可能不一样（Fira Code 因此列了两行），所以安装器量的是字体文件，不是按名字找。目前第一行在两个测过的终端里都用眼睛核对过，Ubuntu Mono 在 iTerm2 里核对过。
 
@@ -292,7 +293,7 @@ uv run --with fonttools --with skia-pathops python3 font/build_font.py --all
 
 ## 不用自带字体
 
-在没有配置过字体的终端里，状态栏会自己改用标准字符来画：色块是整行高，文字有深色底；时间线的线身是半行高，只有端点那一格是整行高，精度不变；各段只靠颜色交替来区分，没有缺口；不显示徽章；模型图标是一个符号（Claude 是 `✳`，Gemini 是 `✦`，GPT 是 `❂`，Grok 是 `◐`），其他图标是 Nerd Font 的符号。
+在没有配置过字体的终端里，状态栏会自己改用标准字符来画：色块是整行高，文字有深色底；时间线的线身是半行高，只有端点那一格是整行高，精度不变；各段只靠颜色交替来区分，没有缺口；不显示徽章；模型图标是一个符号（Claude 是 `✳`，Gemini 是 `✦`，GPT 是 `❂`，Grok 是 `◐`，MiniMax 是 `≈`），其他图标是 Nerd Font 的符号。
 
 想不管终端、固定用某一种画法，在状态栏命令前面加 `MOKER_HUD_FONT=0`（标准字符）或 `MOKER_HUD_FONT=1`（自带字体）。
 
@@ -312,7 +313,7 @@ uv run --with fonttools --with skia-pathops python3 font/build_font.py --all
 | `agy/moker-agy-hud.mjs` | agy 的状态栏脚本 |
 | `omp/moker-omp-hud.mjs` | omp（oh-my-pi）的扩展 |
 | `lib/core.mjs` | 共用核心模块：整套排版、各种色块和条的画法、模型名、git 和分支关系、会话记录统计 |
-| `font/MokerHud.ttf` | 字体成品（65 个自定义字符，U+E110–U+E151：时间线、徽章、Claude、Gemini、OpenAI 和 Grok 的 logo、彩蛋、矮色块和图标块） |
+| `font/MokerHud.ttf` | 字体成品（68 个自定义字符，U+E110–U+E154：时间线、徽章、Claude、Gemini、OpenAI、Grok 和 MiniMax 的 logo、彩蛋、矮色块和图标块） |
 | `font/metrics.json` | 常见终端字体的字符格，每一条对应一份预制字体 |
 | `font/prebuilt/` | 给 Maple Mono / JetBrains Mono 以外的主字体预先做好的字体 |
 | `font/build_font.py` | 字体生成脚本（维护者用） |

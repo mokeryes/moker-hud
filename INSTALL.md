@@ -107,11 +107,11 @@ omp (oh-my-pi) has no status line command, so there moker-hud is an omp extensio
     rightSegments: []
     showHookStatus: false
   ```
-- Input box: the extension registers a composer shape named "Moker HUD" and switches to it: a rounded box in the colour of the model logo (green for GPT, white for Grok), lined up with the status line below, with no status line of omp's in it. The cursor in the box is the terminal's own cursor; the extension sets its colour to match (OSC 12) and gives it back when omp exits (OSC 112). It does not change the shape saved in the user's settings. To keep the user's own shape and cursor colour, start omp with `MOKER_HUD_COMPOSER=0`; the shape can then still be picked under Appearance → Composer Shape. The first start after an update may still draw omp's own box once.
+- Input box: the extension registers a composer shape named "Moker HUD" and switches to it: a rounded box in the colour of the model logo (green for GPT, white for Grok, red for MiniMax), lined up with the status line below, with no status line of omp's in it. The cursor in the box is the terminal's own cursor; the extension sets its colour to match (OSC 12) and gives it back when omp exits (OSC 112). It does not change the shape saved in the user's settings. To keep the user's own shape and cursor colour, start omp with `MOKER_HUD_COMPOSER=0`; the shape can then still be picked under Appearance → Composer Shape. The first start after an update may still draw omp's own box once.
 - 5H / 7D limits: taken from omp's usage reports for the provider of the current model, so they appear only for subscription logins that report such windows. A ChatGPT subscription reports only the weekly limit, so only the 7D bar is shown. A Grok subscription (SuperGrok, X Premium) reports weekly credits, shown as the 7D bar; accounts that xAI bills by a monthly quota instead have no bar. With an API key there are no limit bars.
 - Prompt cache square (`TMP`): not shown. omp does not give extensions the cache's lifetime or expiry time (checked on omp 19.4.0), and a ChatGPT login has no fixed cache lifetime, so there is nothing to count down.
 - Cost, tokens and speed: cost and total tokens are omp's own session figures; speed is the output tokens of the last reply divided by the time from its first token to its end.
-- Model icon: with the bundled font, GPT models show the 3-cell OpenAI logo (`U+E149–U+E14B`) and Grok models the Grok logo (`U+E14C–U+E14E`); without it they fall back to `❂` and `◐`.
+- Model icon: with the bundled font, GPT models show the 3-cell OpenAI logo (`U+E149–U+E14B`), Grok models the Grok logo (`U+E14C–U+E14E`) and MiniMax models the MiniMax logo (`U+E152–U+E154`); without it they fall back to `❂`, `◐` and `≈`.
 
 ## Where it works
 
@@ -163,6 +163,7 @@ The glyphs have to fill the terminal's character cell, and the cell comes from t
 | Victor Mono | `Moker HUD Victor Mono` | 0.600 × 1.350 |
 | Monaspace Neon, Monaspace Argon | `Moker HUD Monaspace` | 0.620 × 1.200 |
 | Noto Sans Mono | `Moker HUD Noto Sans Mono` | 0.600 × 1.362 |
+| OpenMono, OpenMono Nerd | `Moker HUD OpenMono` | 0.600 × 1.250 |
 
 The numbers are in `font/metrics.json`. A main font that is not listed gets the nearest entry; the installer says how far off it is (`fit`: `exact`, `close`, or `approximate`). With an approximate fit the badges may be slightly taller or shorter than the bars. The same font name can have different cells in different releases (Fira Code is listed twice for that reason), which is why the installer measures the file instead of going by the name. So far the first row has been checked by eye in both tested terminals, and Ubuntu Mono in iTerm2.
 
@@ -292,7 +293,7 @@ The first command prints the numbers to put into a new entry of `font/metrics.js
 
 ## Without the bundled font
 
-In a terminal that was not set up for the font, the status line draws with standard characters by itself: blocks are full row height and text has a dark background; the body of the time line is half a row high and only the cell at its end is full height, with the same precision; segments are told apart by alternating colours only, without notches; badges are not shown; the model icon is a symbol (`✳` for Claude, `✦` for Gemini, `❂` for GPT, `◐` for Grok), and the other icons are Nerd Font symbols.
+In a terminal that was not set up for the font, the status line draws with standard characters by itself: blocks are full row height and text has a dark background; the body of the time line is half a row high and only the cell at its end is full height, with the same precision; segments are told apart by alternating colours only, without notches; badges are not shown; the model icon is a symbol (`✳` for Claude, `✦` for Gemini, `❂` for GPT, `◐` for Grok, `≈` for MiniMax), and the other icons are Nerd Font symbols.
 
 To force one drawing regardless of the terminal, put `MOKER_HUD_FONT=0` (standard characters) or `MOKER_HUD_FONT=1` (bundled font) before the status line command.
 
@@ -312,7 +313,7 @@ To force one drawing regardless of the terminal, put `MOKER_HUD_FONT=0` (standar
 | `agy/moker-agy-hud.mjs` | Status line script for agy |
 | `omp/moker-omp-hud.mjs` | Extension for omp (oh-my-pi) |
 | `lib/core.mjs` | Shared core: the whole layout, how blocks and bars are drawn, model names, git and branch relations, transcript statistics |
-| `font/MokerHud.ttf` | The built font (65 custom glyphs, U+E110–U+E151: time line, badges, Claude, Gemini, OpenAI and Grok logos, the easter egg, short blocks and icon blocks) |
+| `font/MokerHud.ttf` | The built font (68 custom glyphs, U+E110–U+E154: time line, badges, Claude, Gemini, OpenAI, Grok and MiniMax logos, the easter egg, short blocks and icon blocks) |
 | `font/metrics.json` | Cell metrics of common terminal fonts, one entry per prebuilt font |
 | `font/prebuilt/` | The prebuilt fonts for main fonts other than Maple Mono / JetBrains Mono |
 | `font/build_font.py` | Font build script (for maintainers) |

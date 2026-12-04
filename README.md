@@ -85,6 +85,7 @@ Each terminal font needs the matching moker-hud font.
 | Victor Mono | `Moker HUD Victor Mono` |
 | Monaspace Neon, Monaspace Argon | `Moker HUD Monaspace` |
 | Noto Sans Mono | `Moker HUD Noto Sans Mono` |
+| OpenMono, OpenMono Nerd | `Moker HUD OpenMono` |
 
 ## Install
 
