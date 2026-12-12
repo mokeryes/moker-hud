@@ -34,6 +34,7 @@ The model logos, the reset-time line, the context / 5H / 7D badges and the icon 
 
 | Harness | Account | Form | Limits shown |
 |---|---|---|---|
+| Codex CLI | ChatGPT | Experimental native status line | 5 hours, 7 days (when available) |
 | Claude Code | Claude subscription | Status line | 5 hours, 7 days, prompt cache |
 | Antigravity CLI | Google AI subscription | Status line | 5 hours, 7 days |
 | omp (oh-my-pi) | ChatGPT subscription | Extension, with an input box in the colour of the model logo | Weekly |
@@ -89,6 +90,8 @@ Each terminal font needs the matching moker-hud font.
 | OpenMono, OpenMono Nerd | `Moker HUD OpenMono` |
 
 ## Install
+
+**Codex CLI (ChatGPT) only?** Follow the [Codex setup guide](INSTALL.md#codex-cli) to register and select Moker HUD. Skip the global `auto` command. Standard characters work without the bundled font.
 
 Give your agent the link to this repository and say "install this for me". Do the same after you change your terminal or its font and the status line no longer looks right: say "make it fit again".
 

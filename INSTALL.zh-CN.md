@@ -6,6 +6,8 @@
 
 ## 从这里开始
 
+**仅为 Codex CLI（ChatGPT）安装或调整时**，只按 [Codex CLI](#codex-cli) 一节操作。不要运行全局 `node tools/setup.mjs auto`，以免改动其他宿主。
+
 用户让你安装 moker-hud，或者在换了终端、换了字体之后让它重新对上。这两件事是同一套做法。
 
 1. **先看是不是已经装过。** 看 `~/.claude/moker-claude-hud.mjs`（或 `~/.gemini/antigravity-cli/moker-agy-hud.mjs`）。macOS 和 Linux 上它是一个链接，Windows 上是一个只有一行、里面写着路径的文件。如果它指向某个 moker-hud 目录，进到那个目录运行 `git pull`。如果没有，把项目克隆到一个可以长期放着的位置（状态栏之后一直要用这个目录）：
@@ -39,6 +41,24 @@
 - **你看不到终端画面。** 字体是否生效、条是否对齐，只有用户能看到。不要自己判断“显示正常”，用自检来确认。
 - **重启终端只能由用户来做。** 字体和终端配置都要重启终端后才生效。
 - **尽量少打扰用户。** 要问的、要说的，尽量合并成最少的几条消息。
+
+## Codex CLI
+
+使用 ChatGPT 登录时，可按 [Codex 0.177.3 官方说明](https://github.com/openai/codex/blob/rust-v0.177.3/codex-rs/skills/src/assets/samples/create-statusline/SKILL.md) 启用实验性原生状态栏。Moker HUD 显示模型、上下文用量、token 和 Git 信息，按可用数据展示 5 小时和 7 天额度。费用为可选项。Codex 未提供输出速度字段，因此不显示速度。专用字体可选，未配置时使用标准字符。
+
+1. 使用 Node.js 18 或更高版本。进入可长期保留的仓库根目录，确认 `codex/moker-codex-hud.mjs` 存在。若缺失，先停止接入。
+2. 运行 `codex mcp get moker-hud` 检查同名服务。若已指向本脚本，跳到第 3 步。若指向其他服务或无法确认，停止操作，避免覆盖。仅在确认未注册时运行以下命令（sh、bash 或 zsh）。
+
+   ```sh
+   codex mcp add moker-hud -- node "$PWD/codex/moker-codex-hud.mjs"
+   ```
+
+3. 在 Codex 中输入 `/experimental`，启用 **Custom status line**（`tui_extensions_statusline`）。
+4. 重启 Codex，开启新会话，依次选择 `/statusline` → **Choose a status line provider** → **Moker HUD**。若未显示，按 **F2** 查看诊断信息。
+
+**回退与卸载**
+
+在 `/statusline` 中切回内置状态栏即可回退。如需卸载，确认同名服务仍指向本脚本后运行 `codex mcp remove moker-hud`。仅使用 Codex 时到此结束。
 
 ## 这是什么
 
@@ -299,6 +319,8 @@ uv run --with fonttools --with skia-pathops python3 font/build_font.py --all
 想不管终端、固定用某一种画法，在状态栏命令前面加 `MOKER_HUD_FONT=0`（标准字符）或 `MOKER_HUD_FONT=1`（自带字体）。
 
 ## 卸载
+
+仅卸载 Codex 时，请按 [Codex CLI](#codex-cli) 中的回退与卸载说明操作，跳过下列步骤。
 
 - 把 Claude Code / agy 设置里的 `statusLine` 改回原来的值或删掉。
 - 删除两个链接：`~/.claude/moker-claude-hud.mjs` 和 `~/.gemini/antigravity-cli/moker-agy-hud.mjs`。

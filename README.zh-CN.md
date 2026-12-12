@@ -38,6 +38,7 @@ moker-hud 里的模型 logo、重置时间线、上下文 / 5H / 7D 徽章和图
 
 | Harness | 账号 | 形式 | 显示的额度 |
 |---|---|---|---|
+| Codex CLI | ChatGPT | 实验性原生状态栏 | 5 小时、7 天（按可用数据展示） |
 | Claude Code | Claude 订阅 | 状态栏 | 5 小时、7 天、提示缓存 |
 | Antigravity CLI | Google AI 订阅 | 状态栏 | 5 小时、7 天 |
 | omp（oh-my-pi） | ChatGPT 订阅 | 扩展，带一个和模型图标同色的输入框 | 周额度 |
@@ -93,6 +94,8 @@ moker-hud 里的模型 logo、重置时间线、上下文 / 5H / 7D 徽章和图
 | OpenMono、OpenMono Nerd | `Moker HUD OpenMono` |
 
 ## 安装
+
+**仅为 Codex CLI（ChatGPT）安装时**，请按 [Codex 独立接入指南](INSTALL.zh-CN.md#codex-cli) 注册并选择 Moker HUD，跳过全局 `auto`。无需安装专用字体也可使用标准字符模式。
 
 把这个仓库的链接发给你的 agent，说一句“帮我安装”。以后换了终端或终端的字体、状态栏显示不对了，也是同样的做法：说一句“帮我重新适配”。
 
