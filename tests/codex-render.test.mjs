@@ -1,3 +1,6 @@
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import childProcess from 'node:child_process';
@@ -159,4 +162,27 @@ test('7D 时间已过五天，低用量与右侧细轨之间留空', () => {
   const [week] = render(bucket('codex', limit(10080, 10, now + 2 * 86400)));
   assert.equal(plain(week.children[1]), ' '.repeat(13) + '▀'.repeat(4));
   assert.equal(week.children[0].children[0].props.color, '#fbbf24');
+});
+
+test('Git 关系：主分支列出子工作树和状态，子工作树标出父分支', t => {
+  const root = mkdtempSync(join(tmpdir(), 'moker-codex-tree-'));
+  t.after(() => rmSync(root, { recursive: true, force: true }));
+  const repo = join(root, 'repo');
+  const git = (...args) => childProcess.execFileSync('git', ['-C', root, '-c', 'user.name=Test',
+    '-c', 'user.email=test@example.invalid', '-c', 'commit.gpgsign=false', '-c', 'core.hooksPath=/dev/null',
+    ...args], { stdio: 'pipe' });
+  git('init', '-b', 'main', 'repo');
+  git('-C', repo, 'commit', '--allow-empty', '-m', 'base');
+  for (const [branch, dir] of [['feat/login', 'login'], ['hotfix/timeout', 'prod-fix']]) {
+    git('-C', repo, 'worktree', 'add', '-b', branch, join(root, dir));
+  }
+  const child = join(root, 'login');
+  git('-C', child, 'commit', '--allow-empty', '-m', 'task');
+  writeFileSync(join(child, 'untracked'), 'pending');
+  const renderDir = cwd => renderCodex({ thread: { workspace: { cwd } } });
+  const main = renderDir(repo);
+  checkTree(main);
+  assert.match(plain(main), /main↳ feat\/login ●1 ↑1· hotfix\/timeout @prod-fix/);
+  const worker = renderDir(child);
+  assert.match(plain(worker), /main →.*feat\/login●1↑1⧉ login/);
 });

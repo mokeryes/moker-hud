@@ -317,6 +317,29 @@ const weeklyColor = () => H === HARNESS.codex
   ? (state.u7 > 100 - state.r7 ? 'rgb(255,45,105)' : GOLD)
   : tach(speedOf(state.u7, state.r7, H.bars.length === 1 ? state.recent : null));
 
+function projectRows(prefix = []) {
+  const offset = join(prefix)[1];
+  // 项目区块：项目 ━━ 分支 … ━━ worktree；从当前分支派出去的 worktree 一行一个
+  const g = scenes[state.scene][1];
+  const chain = [chip(['dir'], PROJ_RGB, [T(OFFWHITE, 'moker-hud')])];
+  let anchor = 0;
+  g.chain.forEach((name, i) => {
+    const last = i === g.chain.length - 1;
+    if (last) anchor = join(chain)[1] + 2 * chain.length - (chain.length ? 0 : 2) + 1;
+    chain.push(chip(last && sameName(name, g.worktree) ? ['branch', 'worktree'] : ['branch'], PROJ_RGB, last ? [T(OFFWHITE, name, true), ...gitState(g)] : [T(OFFWHITE, name)]));
+  });
+  if (g.worktree && !sameName(g.chain.at(-1), g.worktree)) chain.push(chip(['worktree'], PROJ_RGB, [T(OFFWHITE, g.worktree)]));
+  const branches = chain.flatMap((c, i) => (i ? [link(), c] : [c]));
+  const kids = (g.children || []).map((k, i, all) => {
+    const merged = sameName(k.branch, k.worktree);
+    const parts = [pad(offset + anchor), elbow(i < all.length - 1), chip(merged ? ['branch', 'worktree'] : ['branch'], PROJ_RGB, [T(OFFWHITE, k.branch), ...gitState(k)])];
+    if (!merged) parts.push(link(), chip(['worktree'], PROJ_RGB, [T(OFFWHITE, k.worktree)]));
+    parts.push(plain(DIM, ` ${L(...k.ago)}`));
+    return line(parts);
+  });
+  return line([...prefix, ...branches]) + kids.join('');
+}
+
 function codexScreen() {
   const { ctx, u7, r7, font } = state;
   const bar = font ? WIDE : BARS;
@@ -325,13 +348,10 @@ function codexScreen() {
   const head = [modelChip(), pad(font ? GAP - 1 : 0), label('CTX', GRAY), usageBar(ctx, bar.ctx), pct(ctx), pad(font ? GAP : 1), label('7D', weeklyColor())];
   const top = [...head, usageBar(u7, bar.d7), pct(u7)];
   const track = [pad(1), plain(SEP, '│'), pad(join(head)[1] - 2), timeLine(r7, bar.d7)];
-  const g = scenes[state.scene][1];
-  const field = (icon, value, bold = false) => chip([icon], PROJ_RGB, [T(OFFWHITE, value, bold)]);
-  const details = [pad(1), elbow(false), pad(1), field('tokens', fmtTok(13000 + u7 * 9100)), dash(6), pad(1),
-    field('dir', 'moker-hud'), field('branch', g.chain.at(-1), true), ...gitState(g)];
-  if (g.worktree) details.push(pad(1), field('worktree', g.worktree));
+  const tokens = chip(['tokens'], PROJ_RGB, [T(OFFWHITE, fmtTok(13000 + u7 * 9100).padStart(4))]);
+  const details = projectRows([pad(1), elbow(false), pad(1), tokens, dash(6), pad(1)]);
   const input = '<div class="codex-input"><b>›</b><span><i>A</i>sk Codex to do anything</span></div>';
-  return `<div class="screen" role="img" aria-label="Codex CLI">${input}${line(top)}${line(track)}${line(details)}${line([plain('#929ba8', '← for agents · ? for shortcuts')])}</div>`;
+  return `<div class="screen" role="img" aria-label="Codex CLI">${input}${line(top)}${line(track)}${details}${line([plain('#929ba8', '← for agents · ? for shortcuts')])}</div>`;
 }
 
 function screen() {
@@ -368,27 +388,10 @@ function screen() {
   const tail = COLS - join(row3)[1];
   row3.push([`<svg style="width:${tail}ch" viewBox="0 0 100 ${CH}" preserveAspectRatio="none" aria-hidden="true"><defs><linearGradient id="fade"><stop offset="0" stop-color="${SEP}"/><stop offset="1" stop-color="rgb(22,28,40)"/></linearGradient></defs><rect x="0" y="${CH / 2 - 0.75}" width="100" height="1.5" fill="url(#fade)"/></svg>`, tail]);
 
-  // 项目区块：项目 ━━ 分支 … ━━ worktree；从当前分支派出去的 worktree 一行一个
-  const g = scenes[state.scene][1];
-  const chain = [chip(['dir'], PROJ_RGB, [T(OFFWHITE, 'moker-hud')])];
-  let anchor = 0;
-  g.chain.forEach((name, i) => {
-    const last = i === g.chain.length - 1;
-    if (last) anchor = join(chain)[1] + 2 * chain.length - (chain.length ? 0 : 2) + 1;
-    chain.push(chip(last && sameName(name, g.worktree) ? ['branch', 'worktree'] : ['branch'], PROJ_RGB, last ? [T(OFFWHITE, name, true), ...gitState(g)] : [T(OFFWHITE, name)]));
-  });
-  if (g.worktree && !sameName(g.chain.at(-1), g.worktree)) chain.push(chip(['worktree'], PROJ_RGB, [T(OFFWHITE, g.worktree)]));
-  const row4 = chain.flatMap((c, i) => (i ? [link(), c] : [c]));
-  const kids = (g.children || []).map((k, i, all) => {
-    const merged = sameName(k.branch, k.worktree);
-    const parts = [pad(anchor), elbow(i < all.length - 1), chip(merged ? ['branch', 'worktree'] : ['branch'], PROJ_RGB, [T(OFFWHITE, k.branch), ...gitState(k)])];
-    if (!merged) parts.push(link(), chip(['worktree'], PROJ_RGB, [T(OFFWHITE, k.worktree)]));
-    parts.push(plain(DIM, ` ${L(...k.ago)}`));
-    return line(parts);
-  });
+  const project = projectRows();
   // omp 版：状态栏画在输入框下面，输入框是一圈和模型图标同色的圆角边框，光标也是这个颜色
   const composer = H.composer ? `<div class="composer" style="width:${COLS}ch;--c:${rgbOf(H.rgb)}"><span>${L('把登录页的超时改成 30 秒', 'make the login timeout 30 seconds')}</span><i></i></div>` : '';
-  return `<div class="screen" role="img" aria-label="${L('状态栏示意', 'Status line mock-up')}">${composer}${line(row1)}${line(row2)}${line(row3)}<div class="cell"></div>${line(row4)}${kids.join('')}</div>`;
+  return `<div class="screen" role="img" aria-label="${L('状态栏示意', 'Status line mock-up')}">${composer}${line(row1)}${line(row2)}${line(row3)}<div class="cell"></div>${project}</div>`;
 }
 
 // 面板里的特写：单独一根条（徽章 + 用量 + 时间线）

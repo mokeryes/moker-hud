@@ -136,6 +136,21 @@ const chip = (key, value, bold = false) => row([
   text(icon(key) + ' ', '#38bdf8'), text(shorten(value), '#e2e8f0', bold),
 ]);
 
+// 双轨占两行，底行沿水平方向展示父分支和派生的工作树。
+// 每个子项只用一个文本节点，给满格的彩色用量条留出 UI 树预算。
+function descendants(children) {
+  if (!children?.length) return [];
+  const shown = children.slice(0, children.length > 4 ? 3 : 4);
+  const labels = shown.map(({ branch, worktree, dirty, ahead, behind }) => {
+    const name = shorten(clean(branch), 22);
+    const separate = worktree && branch !== worktree && !branch.endsWith('/' + worktree);
+    const dir = separate ? ' @' + shorten(clean(worktree), 14) : '';
+    return name + dir + (dirty ? ' ●' + dirty : '') + (ahead ? ' ↑' + ahead : '') + (behind ? ' ↓' + behind : '');
+  });
+  if (children.length > shown.length) labels.push('+' + (children.length - shown.length));
+  return labels.map((label, i) => text((i === 0 ? '↳ ' : '· ') + label, '#94a3b8'));
+}
+
 // 仅在进程内缓存最近一个目录，避免刷新时反复执行 Git 或写入状态文件。
 let lastGit;
 function project(dir) {
@@ -148,6 +163,8 @@ function project(dir) {
     git = lastGit.info;
   }
   const items = [chip('dir', clean(git?.project || path.basename(dir) || dir))];
+  const parents = git?.chain.slice(0, -1) ?? [];
+  if (parents.length) items.push(rule(parents.map(name => shorten(clean(name))).join(' → ') + ' →'));
   if (git?.branch) items.push(chip('branch', clean(git.branch), true));
   const state = [];
   if (git?.dirty) state.push(text('●' + git.dirty, '#fbbf24'));
@@ -155,7 +172,7 @@ function project(dir) {
   if (git?.behind) state.push(text('↓' + git.behind, '#fb923c'));
   if (state.length) items.push(wrap(state));
   if (git?.worktree) items.push(chip('worktree', clean(git.worktree)));
-  return items;
+  return [...items, ...descendants(git?.children)];
 }
 
 export function renderCodex(snapshot) {
