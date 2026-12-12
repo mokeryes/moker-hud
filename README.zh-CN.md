@@ -10,11 +10,11 @@
 
 [MokerHud 在线演示](https://mokeryes.github.io/moker-hud/)。
 
-**Codex CLI**
+**Codex CLI** · [交互演示](https://mokeryes.github.io/moker-hud/?harness=codex&lang=zh)
 
-![Codex CLI 实机截图，周额度用量条下方是重置时间细轨，底行展示 token、项目和分支](docs/demo-codex.png)
+![Codex CLI：周额度用量增长，重置时间线缩短，双轨重叠时 7D 徽章变红，最后窗口重置](docs/demo-codex.gif)
 
-图中 `CTX` 表示上下文占用，`7D` 表示周额度，底行显示本次会话已用 13K token，当前分支为 `main`。如果一周过去了 2 天却已用掉 64% 的额度，粗条和细线就会重叠约 35% 的条长。
+示例中，前两天用掉了 64% 的周额度，时间只过去约 29%，两条轨道重叠了约 35% 的条长。随后用量增长放缓，重叠区逐渐缩小。
 
 <details>
 <summary>在 Codex CLI 中试用（不改全局配置）</summary>

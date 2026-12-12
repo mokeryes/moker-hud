@@ -1,12 +1,12 @@
 #!/usr/bin/env python3
 """生成 README 里的动图：用无界面 Chrome 逐帧截取演示页面，再拼成 GIF。每个版本一张：
-docs/demo.gif（Claude Code）、docs/demo-agy.gif（Antigravity CLI）、docs/demo-omp.gif（omp，ChatGPT 订阅）、docs/demo-omp-grok.gif（omp，Grok 订阅）。
+docs/demo-codex.gif（Codex CLI）、docs/demo.gif（Claude Code）、docs/demo-agy.gif（Antigravity CLI）、docs/demo-omp.gif（omp，ChatGPT 订阅）、docs/demo-omp-grok.gif（omp，Grok 订阅）。
 
 用法：
-    uv run --with pillow python3 tools/make_demo_gif.py [claude] [agy] [omp] [grok]     不写就全部生成
+    uv run --with pillow python3 tools/make_demo_gif.py [claude] [codex] [agy] [omp] [grok]     不写就全部生成
 
 演示的是一个额度窗口：先慢后快，中途用得很猛（徽章随之变红），再慢下来，最后窗口重置。
-Claude Code 和 agy 版演示的是 5 小时窗口；omp 版（ChatGPT 和 Grok）只有周额度，演示的是 7 天窗口。
+Claude Code 和 agy 版演示的是 5 小时窗口；Codex 和 omp 版以周额度为例，演示的是 7 天窗口。
 """
 import subprocess
 import sys
@@ -20,8 +20,8 @@ ROOT = Path(__file__).resolve().parent.parent
 PAGE = (ROOT / "docs" / "index.html").as_uri()
 CHROME = "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome"
 WIDTH, HEIGHT, SCALE = 960, 640, 1.5  # 截得高一些，拼图前把下面的空白裁掉
-OUT = {"claude": "demo.gif", "agy": "demo-agy.gif", "omp": "demo-omp.gif", "grok": "demo-omp-grok.gif"}
-WEEKLY = ("omp", "grok")  # omp 版：只有周额度
+OUT = {"codex": "demo-codex.gif", "claude": "demo.gif", "agy": "demo-agy.gif", "omp": "demo-omp.gif", "grok": "demo-omp-grok.gif"}
+WEEKLY = ("codex", "omp", "grok")
 FRAMES, FRAME_MS = 80, 110
 
 
@@ -46,6 +46,9 @@ def recent_speed(t):
 def scene(t, harness):
     """t：窗口已经过去的比例，0..1"""
     u = piecewise(t, USAGE)
+    if harness == "codex":
+        # 第二天用到 64%，随后放缓，让时间线逐渐追上用量。
+        u = piecewise(t, [(0, 0), (0.12, 5), (2 / 7, 64), (0.8, 74), (1, 88)])
     ctx = 18 + (u * 3.2) % 70
     if harness in WEEKLY:  # 只有周额度：这一根条走完整个窗口
         return dict(ctx=ctx, u7=u, r7=100 * (1 - t), recent=recent_speed(t))

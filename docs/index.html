@@ -40,7 +40,10 @@
   /* omp 版的输入框：占三行，边框线在格子正中 */
   .composer { grid-row:span 3; box-sizing:border-box; margin:13px 0; padding:0 1.5ch; border:1.5px solid var(--c); border-radius:7px; display:flex; align-items:center; color:#e5e5e7; }
   .composer i { width:1ch; height:24px; background:var(--c); }
-  body.h-omp .panel:nth-child(2), body.h-grok .panel:nth-child(2) { display:none; }
+  .codex-input { grid-row:span 3; display:flex; align-items:center; background:#292b31; color:#929ba8; padding-left:1ch; }
+  .codex-input b { color:#e5e7eb; margin-right:1ch; }
+  .codex-input i { background:#357ef1; color:#d6e7ff; font-style:normal; }
+  body.h-codex .panel:nth-child(2), body.h-omp .panel:nth-child(2), body.h-grok .panel:nth-child(2) { display:none; }
   .cell > span { overflow:hidden; display:inline-block; }
   .sep { color:#475569; }
   .screen svg { display:block; height:26px; }
@@ -124,10 +127,11 @@ const LOGO = "m4.7144 15.9555 4.7174-2.6471.079-.2307-.079-.1275h-.2307l-.7893-.
 const LOGO_GEMINI = "M11.04 19.32Q12 21.51 12 24q0-2.49.93-4.68.96-2.19 2.58-3.81t3.81-2.55Q21.51 12 24 12q-2.49 0-4.68-.93a12.3 12.3 0 0 1-3.81-2.58 12.3 12.3 0 0 1-2.58-3.81Q12 2.49 12 0q0 2.49-.96 4.68-.93 2.19-2.55 3.81a12.3 12.3 0 0 1-3.81 2.58Q2.49 12 0 12q2.49 0 4.68.96 2.19.93 3.81 2.55t2.55 3.81";
 const LOGO_OPENAI = "M22.2819 9.8211a5.9847 5.9847 0 0 0-.5157-4.9108 6.0462 6.0462 0 0 0-6.5098-2.9A6.0651 6.0651 0 0 0 4.9807 4.1818a5.9847 5.9847 0 0 0-3.9977 2.9 6.0462 6.0462 0 0 0 .7427 7.0966 5.98 5.98 0 0 0 .511 4.9107 6.051 6.051 0 0 0 6.5146 2.9001A5.9847 5.9847 0 0 0 13.2599 24a6.0557 6.0557 0 0 0 5.7718-4.2058 5.9894 5.9894 0 0 0 3.9977-2.9001 6.0557 6.0557 0 0 0-.7475-7.0729zm-9.022 12.6081a4.4755 4.4755 0 0 1-2.8764-1.0408l.1419-.0804 4.7783-2.7582a.7948.7948 0 0 0 .3927-.6813v-6.7369l2.02 1.1686a.071.071 0 0 1 .038.052v5.5826a4.504 4.504 0 0 1-4.4945 4.4944zm-9.6607-4.1254a4.4708 4.4708 0 0 1-.5346-3.0137l.142.0852 4.783 2.7582a.7712.7712 0 0 0 .7806 0l5.8428-3.3685v2.3324a.0804.0804 0 0 1-.0332.0615L9.74 19.9502a4.4992 4.4992 0 0 1-6.1408-1.6464zM2.3408 7.8956a4.485 4.485 0 0 1 2.3655-1.9728V11.6a.7664.7664 0 0 0 .3879.6765l5.8144 3.3543-2.0201 1.1685a.0757.0757 0 0 1-.071 0l-4.8303-2.7865A4.504 4.504 0 0 1 2.3408 7.872zm16.5963 3.8558L13.1038 8.364 15.1192 7.2a.0757.0757 0 0 1 .071 0l4.8303 2.7913a4.4944 4.4944 0 0 1-.6765 8.1042v-5.6772a.79.79 0 0 0-.407-.667zm2.0107-3.0231l-.142-.0852-4.7735-2.7818a.7759.7759 0 0 0-.7854 0L9.409 9.2297V6.8974a.0662.0662 0 0 1 .0284-.0615l4.8303-2.7866a4.4992 4.4992 0 0 1 6.6802 4.66zM8.3065 12.863l-2.02-1.1638a.0804.0804 0 0 1-.038-.0567V6.0742a4.4992 4.4992 0 0 1 7.3757-3.4537l-.142.0805L8.704 5.459a.7948.7948 0 0 0-.3927.6813zm1.0976-2.3654l2.602-1.4998 2.6069 1.4998v2.9994l-2.5974 1.4997-2.6067-1.4997Z";
 const LOGO_GROK = "M9.27 15.29l7.978-5.897c.391-.29.95-.177 1.137.272.98 2.369.542 5.215-1.41 7.169-1.951 1.954-4.667 2.382-7.149 1.406l-2.711 1.257c3.889 2.661 8.611 2.003 11.562-.953 2.341-2.344 3.066-5.539 2.388-8.42l.006.007c-.983-4.232.242-5.924 2.75-9.383.06-.082.12-.164.179-.248l-3.301 3.305v-.01L9.267 15.292M7.623 16.723c-2.792-2.67-2.31-6.801.071-9.184 1.761-1.763 4.647-2.483 7.166-1.425l2.705-1.25a7.808 7.808 0 00-1.829-1A8.975 8.975 0 005.984 5.83c-2.533 2.536-3.33 6.436-1.962 9.764 1.022 2.487-.653 4.246-2.34 6.022-.599.63-1.199 1.259-1.682 1.925l7.62-6.815";
-// 几个版本的差别：模型图标和名称、有没有缓存方块、有哪几根额度条、有没有输入框（?harness=claude|agy|omp|grok，后两个都是 omp 版，分别用 ChatGPT 和 Grok 订阅）
+// 几个版本的差别：模型图标和名称、有没有缓存方块、有哪几根额度条、有没有输入框（?harness=claude|agy|codex|omp|grok，后两个都是 omp 版，分别用 ChatGPT 和 Grok 订阅）
 const HARNESS = {
   claude: { logo: LOGO, rgb: [251, 146, 60], sym: '✳', name: 'Fable 5.2', effort: ['M', 'rgb(56,189,248)'], cache: true, bars: ['h5', 'd7'] },
   agy: { logo: LOGO_GEMINI, rgb: [66, 133, 244], sym: '✦', name: '3 Pro', effort: ['H', 'rgb(255,55,145)'], cache: false, bars: ['h5', 'd7'] },
+  codex: { logo: LOGO_OPENAI, rgb: [52, 211, 153], sym: '❂', name: '6.3 Astra', effort: ['M', 'rgb(56,189,248)'], cache: false, bars: ['d7'] },
   omp: { logo: LOGO_OPENAI, rgb: [52, 211, 153], sym: '❂', name: '6.2 Sol', effort: ['H', 'rgb(255,55,145)'], cache: false, bars: ['d7'], composer: true },
   grok: { logo: LOGO_GROK, evenodd: true, rgb: [226, 232, 240], sym: '◐', name: '4.7', effort: ['H', 'rgb(255,55,145)'], cache: false, bars: ['d7'], composer: true },
 };
@@ -308,7 +312,30 @@ const gitState = (g) => [T(DIRTY, g.dirty ? ` ●${g.dirty}` : ''), T(AHEAD, g.a
 const sameName = (branch, wt) => !!wt && (branch === wt || branch.endsWith(`/${wt}`));
 const line = (parts) => `<div class="cell">${join(parts)[0]}</div>`;
 
+// Codex 以周额度为例。徽章在累计用量超过已过时间比例时变红。
+const weeklyColor = () => H === HARNESS.codex
+  ? (state.u7 > 100 - state.r7 ? 'rgb(255,45,105)' : GOLD)
+  : tach(speedOf(state.u7, state.r7, H.bars.length === 1 ? state.recent : null));
+
+function codexScreen() {
+  const { ctx, u7, r7, font } = state;
+  const bar = font ? WIDE : BARS;
+  const label = (name, color) => font ? badge(name, color) : plain(color, name + ' ');
+  const pct = n => font ? pad(0) : plain(OFFWHITE, ' ' + Math.round(n) + '%');
+  const head = [modelChip(), pad(font ? GAP - 1 : 0), label('CTX', GRAY), usageBar(ctx, bar.ctx), pct(ctx), pad(font ? GAP : 1), label('7D', weeklyColor())];
+  const top = [...head, usageBar(u7, bar.d7), pct(u7)];
+  const track = [pad(1), plain(SEP, '│'), pad(join(head)[1] - 2), timeLine(r7, bar.d7)];
+  const g = scenes[state.scene][1];
+  const field = (icon, value, bold = false) => chip([icon], PROJ_RGB, [T(OFFWHITE, value, bold)]);
+  const details = [pad(1), elbow(false), pad(1), field('tokens', fmtTok(13000 + u7 * 9100)), dash(6), pad(1),
+    field('dir', 'moker-hud'), field('branch', g.chain.at(-1), true), ...gitState(g)];
+  if (g.worktree) details.push(pad(1), field('worktree', g.worktree));
+  const input = '<div class="codex-input"><b>›</b><span><i>A</i>sk Codex to do anything</span></div>';
+  return `<div class="screen" role="img" aria-label="Codex CLI">${input}${line(top)}${line(track)}${line(details)}${line([plain('#929ba8', '← for agents · ? for shortcuts')])}</div>`;
+}
+
 function screen() {
+  if (H === HARNESS.codex) return codexScreen();
   const b = (label, color) => (state.font ? badge(label, color) : pad(0));   // 没装字体时不显示徽章
   const badgeW = state.font ? 1 : 0;
   // 第一行：模型━━缓存、上下文、5H、7D，从左边排起，间隔固定
@@ -411,7 +438,7 @@ function render() {
   fit();
   $('cu-ctx').innerHTML = closeup('CTX', GRAY, state.ctx, null, BARS.ctx);
   $('cu-5').innerHTML = closeup('5H', tach(speedOf(state.u5, state.r5, state.recent)), state.u5, state.r5, BARS.h5);
-  $('cu-7').innerHTML = closeup('7D', tach(speedOf(state.u7, state.r7, H.bars.length === 1 ? state.recent : null)), state.u7, state.r7, BARS.d7);
+  $('cu-7').innerHTML = closeup('7D', weeklyColor(), state.u7, state.r7, BARS.d7);
   fitCloseups();
   for (const [id, u, r] of [['st-5', state.u5, state.r5], ['st-7', state.u7, state.r7]]) {
     const [msg, cls] = pace(Math.round(u), Math.round(r));
@@ -435,6 +462,7 @@ document.addEventListener('click', (e) => {
 let timer = null, last = 0, burst = 1;
 function start() {
   state.playing = true;
+  if (H === HARNESS.codex && state.r7 <= 0) Object.assign(state, { u7: 0, r7: 100 });
   if (state.r5 <= 0) Object.assign(state, { u5: 0, r5: 100 });
   last = performance.now();
   timer = requestAnimationFrame(tick);
@@ -448,8 +476,14 @@ function tick(now) {
   state.r5 -= step;
   const used = step * burst;
   state.u5 = Math.min(100, state.u5 + used);
-  state.u7 = Math.min(100, state.u7 + used * 0.12);
-  state.r7 = Math.max(0, state.r7 - step * 5 / 168);   // 5 小时相对 7 天
+  if (H === HARNESS.codex) {
+    state.u7 = Math.min(100, state.u7 + used);
+    state.r7 -= step;
+    if (state.r7 <= 0) { state.r7 = 100; state.u7 = 0; }
+  } else {
+    state.u7 = Math.min(100, state.u7 + used * 0.12);
+    state.r7 = Math.max(0, state.r7 - step * 5 / 168);
+  }
   state.ctx += used * 1.6;
   if (state.ctx >= 92) state.ctx = 22;                 // 自动压缩
   state.cache -= dt / 4.8 * 60;                        // 一个小时的缓存寿命在这里是 4.8 秒
@@ -481,7 +515,7 @@ function fitCloseups() {
 window.addEventListener('resize', () => { fit(); fitCloseups(); });
 
 // 网址参数：?ctx=17&u5=42&r5=50&u7=30&r7=60 指定初始数值；cache=40 是提示缓存还剩几分钟；recent=1.5 是 5H 最近的倍速；
-// scene=main|worker|plain 选项目区块的情况；font=0 用标准字符画法；harness=claude|agy|omp|grok 选哪个版本；
+// scene=main|worker|plain 选项目区块的情况；font=0 用标准字符画法；harness=claude|agy|codex|omp|grok 选哪个版本；
 // shot=1 只保留状态栏和三根条（tools/make_demo_gif.py 用它来截取 README 里的动图）
 const query = new URLSearchParams(location.search);
 for (const k of keys) if (query.has(k)) state[k] = Math.max(0, Math.min(100, parseFloat(query.get(k)) || 0));
@@ -490,6 +524,11 @@ if (query.has('recent')) state.recent = Math.max(0, parseFloat(query.get('recent
 if (scenes[query.get('scene')]) state.scene = query.get('scene');
 if (query.get('font') === '0') state.font = false;
 if (HARNESS[query.get('harness')]) { H = HARNESS[query.get('harness')]; document.body.classList.add(`h-${query.get('harness')}`); }
+if (H === HARNESS.codex) {
+  $('s-cache').closest('.ctl').style.display = 'none';
+  if (!query.has('u7')) state.u7 = 64;
+  if (!query.has('r7')) state.r7 = 5 / 7 * 100;
+}
 if (query.has('shot')) document.body.classList.add('shot');
 // 语言：?lang=zh / en 指定，否则跟随浏览器
 state.zh = /^zh/i.test(query.get('lang') || navigator.language || '');

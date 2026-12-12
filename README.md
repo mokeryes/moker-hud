@@ -10,11 +10,11 @@ The thick bar grows from the left as you use quota. The thin line extends from t
 
 [MokerHud live demo](https://mokeryes.github.io/moker-hud/).
 
-**Codex CLI**
+**Codex CLI** · [Interactive demo](https://mokeryes.github.io/moker-hud/?harness=codex&lang=en)
 
-![Codex CLI with the weekly reset track below the usage bar and tokens, project and branch on the bottom row](docs/demo-codex.png)
+![Codex CLI: weekly usage grows as the reset track shrinks. The 7D badge turns red when the tracks overlap, then the quota resets.](docs/demo-codex.gif)
 
-Here, `CTX` shows context usage and `7D` shows the weekly quota. The bottom row shows 13K tokens used in this session on `main`. If you use 64% of your quota in the first two days of a week, the tracks will overlap by about 35% of the bar’s width.
+In this example, 64% of the weekly quota is gone after two days, when only 29% of the week has passed. The tracks overlap by about 35% of the bar’s width. As usage slows, the overlap shrinks.
 
 <details>
 <summary>Try it in Codex CLI without changing global settings</summary>
