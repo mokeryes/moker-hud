@@ -6,6 +6,8 @@ This document is written for the agent doing the installation (a person can foll
 
 ## Start here
 
+**For Codex CLI (ChatGPT) alone**, follow only the [Codex CLI section](#codex-cli) for setup or adjustments. Skip the global `node tools/setup.mjs auto` command, which can change other hosts.
+
 The user asked you to install moker-hud, or to make it fit after they changed their terminal or font. Both are the same procedure.
 
 1. **Find out whether it is already installed.** Look at `~/.claude/moker-claude-hud.mjs` (or `~/.gemini/antigravity-cli/moker-agy-hud.mjs`). On macOS and Linux it is a link; on Windows it is a one-line file containing a path. If it points into a moker-hud directory, go to that directory and run `git pull`. If nothing is there, clone the project to a place where it can stay (the status line keeps using this directory):
@@ -39,6 +41,24 @@ That is all in the usual case. The rest of this document explains what `auto` do
 - **You cannot see the terminal.** Only the user can see whether the font works and the bars line up. Never decide for yourself that it "looks fine"; use the self-check.
 - **Only the user can restart the terminal.** The font and the terminal configuration take effect after a restart.
 - **Disturb the user as little as possible.** Collect what you need to ask or tell into as few messages as you can.
+
+## Codex CLI
+
+When signed in with ChatGPT, you can enable the experimental native status line described in the [Codex 0.177.3 guide](https://github.com/openai/codex/blob/rust-v0.177.3/codex-rs/skills/src/assets/samples/create-statusline/SKILL.md). Moker HUD shows the model, context usage, tokens and Git information, plus 5-hour and 7-day limits when available. Cost is optional. Codex supplies no output speed field, so the HUD omits speed. The bundled font is optional. Without it, the HUD uses standard characters.
+
+1. Use Node.js 18 or later. From the root of a checkout you plan to keep, check that `codex/moker-codex-hud.mjs` exists. Stop if it is missing.
+2. Run `codex mcp get moker-hud` to check for an existing server. If it already points to this script, skip to step 3. If it points elsewhere or you cannot verify it, stop to avoid overwriting it. Only if the name is unused, run the following in sh, bash or zsh.
+
+   ```sh
+   codex mcp add moker-hud -- node "$PWD/codex/moker-codex-hud.mjs"
+   ```
+
+3. In Codex, open `/experimental` and enable **Custom status line** (`tui_extensions_statusline`).
+4. Restart Codex, start a new session and select `/statusline` → **Choose a status line provider** → **Moker HUD**. If the HUD does not appear, press **F2** for diagnostics.
+
+**Revert or uninstall**
+
+Switch back to the built-in status line in `/statusline`. To unregister the server too, verify that it still points to this script before running `codex mcp remove moker-hud`. For Codex alone, stop here.
 
 ## What it is
 
@@ -299,6 +319,8 @@ In a terminal that was not set up for the font, the status line draws with stand
 To force one drawing regardless of the terminal, put `MOKER_HUD_FONT=0` (standard characters) or `MOKER_HUD_FONT=1` (bundled font) before the status line command.
 
 ## Uninstalling
+
+For Codex alone, use the removal instructions under [Codex CLI](#codex-cli) and skip the steps below.
 
 - Set `statusLine` in the Claude Code / agy settings back to its previous value, or remove it.
 - Delete the two links: `~/.claude/moker-claude-hud.mjs` and `~/.gemini/antigravity-cli/moker-agy-hud.mjs`.
