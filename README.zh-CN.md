@@ -6,13 +6,29 @@
 
 ## 效果
 
-粗条是用量，条下面的细线是距离重置的剩余时间；用量伸到了细线上方，就是用得比时间走得快。模型下面挂着本次会话的花费、token 总消耗和输出速度；再往下是项目、分支和派出去的 worktree, 如果分支名和 worktree 同名, 则合并展示.
+粗条从左向右显示已用额度，细线从右向左显示距离重置还有多少时间。两条重叠，说明用量已经超过按时间均匀分配的额度。下方的会话统计和 Git 信息因宿主而异。
 
 [MokerHud 在线演示](https://mokeryes.github.io/moker-hud/)。
 
 **Codex CLI**
 
 ![Codex CLI 实机截图，周额度用量条下方是重置时间细轨，底行展示 token、项目和分支](docs/demo-codex.png)
+
+图中 `CTX` 表示上下文占用，`7D` 表示周额度，底行显示本次会话已用 13K token，当前分支为 `main`。如果一周过去了 2 天却已用掉 64% 的额度，粗条和细线就会重叠约 35% 的条长。
+
+<details>
+<summary>在 Codex CLI 中试用（不改全局配置）</summary>
+
+在仓库根目录运行以下命令。使用 Node.js 18+ 和支持自定义状态栏的 Codex CLI，保持默认全屏模式以显示双轨。
+
+```sh
+codex --no-daemon --enable tui_extensions_statusline \
+  -c 'mcp_servers.moker-hud.command="node"' \
+  -c "mcp_servers.moker-hud.args=[\"$PWD/codex/moker-codex-hud.mjs\"]" \
+  -c 'tui.status_line_provider={server="moker-hud",tool="moker_hud"}'
+```
+
+</details>
 
 **Claude Code**
 

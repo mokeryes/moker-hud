@@ -6,13 +6,29 @@ A status line for coding agents. Usage and reset time at a glance, accurate to 1
 
 ## What it looks like
 
-The thick bar is usage and the thin line under it is the time left until the limit resets. When the bar reaches over the line, you are using quota faster than time is passing. Under the model hang the session's cost, total tokens and output speed; below them are the project, its branches and the worktrees dispatched from it. A branch and a worktree with the same name are shown as one.
+The thick bar grows from the left as you use quota. The thin line extends from the right to show time remaining until reset. When they overlap, you’ve used more than an even share for the time elapsed. Session statistics and Git details vary by host.
 
 [MokerHud live demo](https://mokeryes.github.io/moker-hud/).
 
 **Codex CLI**
 
 ![Codex CLI with the weekly reset track below the usage bar and tokens, project and branch on the bottom row](docs/demo-codex.png)
+
+Here, `CTX` shows context usage and `7D` shows the weekly quota. The bottom row shows 13K tokens used in this session on `main`. If you use 64% of your quota in the first two days of a week, the tracks will overlap by about 35% of the bar’s width.
+
+<details>
+<summary>Try it in Codex CLI without changing global settings</summary>
+
+Run this from the repository root with Node.js 18+ and a Codex CLI version that supports custom status lines. Use the default full-screen mode to see both tracks.
+
+```sh
+codex --no-daemon --enable tui_extensions_statusline \
+  -c 'mcp_servers.moker-hud.command="node"' \
+  -c "mcp_servers.moker-hud.args=[\"$PWD/codex/moker-codex-hud.mjs\"]" \
+  -c 'tui.status_line_provider={server="moker-hud",tool="moker_hud"}'
+```
+
+</details>
 
 **Claude Code**
 
