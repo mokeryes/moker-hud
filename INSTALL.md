@@ -59,15 +59,20 @@ The default layout shows usage growing from the left and a thin track for time r
 
 **Persistent setup**
 
-1. Use Node.js 18 or later. From the root of a checkout you plan to keep, check that `codex/moker-codex-hud.mjs` exists. Stop if it is missing.
-2. Run `codex mcp get moker-hud` to check for an existing server. If it already points to this script, skip to step 3. If it points elsewhere or you cannot verify it, stop to avoid overwriting it. Only if the name is unused, run the following in sh, bash or zsh.
+With Node.js 18+, run this from the root of a checkout you plan to keep. It registers the local MCP server and enables custom status lines in Codex only. It stops if an existing server of that name is disabled or runs a different command. It leaves fonts and other hosts untouched.
 
-   ```sh
-   codex mcp add moker-hud -- node "$PWD/codex/moker-codex-hud.mjs"
-   ```
+```sh
+node tools/setup.mjs codex
+```
 
-3. In Codex, open `/experimental` and enable **Custom status line** (`tui_extensions_statusline`).
-4. Restart Codex, start a new session and select `/statusline` → **Choose a status line provider** → **Moker HUD**. If the HUD does not appear, press **F2** for diagnostics.
+Restart Codex, open a new session and select `/statusline` → **Choose a status line provider** → **Moker HUD**. Press **F2** for diagnostics if it is missing.
+
+To set the environment variables above, use manual registration instead. Check `codex mcp get moker-hud` first. Only run the following if the name is unused, then restart Codex and select Moker HUD.
+
+```sh
+codex mcp add moker-hud -- node "$PWD/codex/moker-codex-hud.mjs"
+codex features enable tui_extensions_statusline
+```
 
 **Revert or uninstall**
 

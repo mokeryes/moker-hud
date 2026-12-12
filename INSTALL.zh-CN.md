@@ -59,15 +59,20 @@ codex --no-daemon --enable tui_extensions_statusline \
 
 **长期启用**
 
-1. 使用 Node.js 18 或更高版本。进入可长期保留的仓库根目录，确认 `codex/moker-codex-hud.mjs` 存在。若缺失，先停止接入。
-2. 运行 `codex mcp get moker-hud` 检查同名服务。若已指向本脚本，跳到第 3 步。若指向其他服务或无法确认，停止操作，避免覆盖。仅在确认未注册时运行以下命令（sh、bash 或 zsh）。
+使用 Node.js 18+，在可长期保留的仓库根目录运行以下命令。它仅向 Codex 注册本地 MCP 服务并启用自定义状态栏功能。同名服务已停用或指向其他命令时会停止。它不会安装字体或改动其他宿主。
 
-   ```sh
-   codex mcp add moker-hud -- node "$PWD/codex/moker-codex-hud.mjs"
-   ```
+```sh
+node tools/setup.mjs codex
+```
 
-3. 在 Codex 中输入 `/experimental`，启用 **Custom status line**（`tui_extensions_statusline`）。
-4. 重启 Codex，开启新会话，依次选择 `/statusline` → **Choose a status line provider** → **Moker HUD**。若未显示，按 **F2** 查看诊断信息。
+重启 Codex，开启新会话，选择 `/statusline` → **Choose a status line provider** → **Moker HUD**。若未显示，按 **F2** 查看诊断。
+
+需要指定上述环境变量时，可以改用手动安装。先运行 `codex mcp get moker-hud`，仅在确定同名服务不存在时执行下列命令，然后重启并选择 Moker HUD。
+
+```sh
+codex mcp add moker-hud -- node "$PWD/codex/moker-codex-hud.mjs"
+codex features enable tui_extensions_statusline
+```
 
 **回退与卸载**
 

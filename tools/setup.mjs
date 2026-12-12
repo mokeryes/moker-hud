@@ -5,6 +5,7 @@
 //   node tools/setup.mjs probe [--terminal 名称]    探测环境，输出 JSON：系统、终端、主字体和它的字符格、挑中的是哪一份预制字体
 //   node tools/setup.mjs install                    安装默认字体，并把状态栏脚本接到 Claude Code / agy 的配置目录、把扩展接到 omp 的扩展目录
 //   node tools/setup.mjs omp [--standard]           只把扩展接到 omp（oh-my-pi）的扩展目录；--standard 用标准字符绘制
+//   node tools/setup.mjs codex                     仅注册 Codex 状态栏并启用自定义状态栏功能
 //   node tools/setup.mjs standard [--terminal 名称]  让这个终端改用标准字符画法（自检不通过时用）
 //   node tools/setup.mjs logo 厂商 名称|default     彩蛋：给某一家的模型换一个图标（目前只有 gemini nailong），default 换回原来的
 //   node tools/setup.mjs check                      画出自检图样，每一组下面写着正确时应该看到什么
@@ -385,7 +386,41 @@ async function check() {
   console.log(out.join('\n'));
 }
 
+// Codex 自己管理 TOML。仅显式调用 codex 子命令时注册，不替换用户选中的状态栏。
+function installCodex() {
+  const entry = path.join(ROOT, 'codex', 'moker-codex-hud.mjs');
+  const feature = 'tui_extensions_statusline';
+  const fail = message => { console.error(message); process.exitCode = 1; };
+  if (!exists(entry) || !exists(path.join(ROOT, 'codex', 'render.mjs'))) {
+    return fail('Codex 状态栏文件不完整 / Missing Codex HUD files.');
+  }
+  if (!sh('codex', ['features', 'list']).split('\n').some(line => line.split(/\s+/)[0] === feature)) {
+    return fail('请检查 Codex CLI 及自定义状态栏支持 / Check Codex CLI and Custom status line support.');
+  }
+  // 查询结果可能包含其他服务的私密配置，不打印原始 JSON 或异常。
+  let servers;
+  try { servers = JSON.parse(sh('codex', ['mcp', 'list', '--json'])); } catch {}
+  if (!Array.isArray(servers)) return fail('无法确认 MCP 配置，已停止 / Cannot verify MCP configuration.');
+  const current = servers.find(s => s?.name === 'moker-hud');
+  if (current) {
+    const t = current.transport;
+    if (!current.enabled || t?.type !== 'stdio' || !['node', process.execPath].includes(t.command)
+        || t.args?.length !== 1 || t.args[0] !== entry) {
+      return fail('同名服务已停用或指向其他命令，保留原配置 / Existing moker-hud server left unchanged.');
+    }
+  } else {
+    try {
+      execFileSync('codex', ['mcp', 'add', 'moker-hud', '--', 'node', entry], { stdio: 'inherit' });
+    } catch { return fail('注册失败 / Could not register moker-hud.'); }
+  }
+  try {
+    execFileSync('codex', ['features', 'enable', feature], { stdio: 'inherit' });
+  } catch { return fail('已注册，请在 /experimental 启用 Custom status line / Registered. Enable Custom status line in /experimental.'); }
+  console.log('重启 Codex / Restart Codex → /statusline → Choose a status line provider → Moker HUD');
+}
+
 if (cmd === 'probe') console.log(JSON.stringify(probe(), null, 2));
+else if (cmd === 'codex') installCodex();
 else if (cmd === 'install') install();
 else if (cmd === 'standard') {
   const p = probe();
@@ -419,4 +454,4 @@ else if (cmd === 'logo') {
 else if (cmd === 'font') auto(); // 旧名字：以前是“按主字体重新生成”，现在挑预制字体，和 auto 是一回事
 else if (cmd === 'auto') auto();
 else if (cmd === 'check') await check();
-else console.log('node tools/setup.mjs auto | probe | install | omp | standard | logo | check   [--terminal ghostty|iterm2|kitty|wezterm|tabby|alacritty|vscode|windows-terminal|apple-terminal]');
+else console.log('node tools/setup.mjs auto | probe | install | codex | omp | standard | logo | check   [--terminal ghostty|iterm2|kitty|wezterm|tabby|alacritty|vscode|windows-terminal|apple-terminal]');

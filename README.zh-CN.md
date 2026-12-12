@@ -10,6 +10,10 @@
 
 [MokerHud 在线演示](https://mokeryes.github.io/moker-hud/)。
 
+**Codex CLI**
+
+![Codex CLI 实机截图，周额度用量条下方是重置时间细轨，底行展示 token、项目和分支](docs/demo-codex.png)
+
 **Claude Code**
 
 ![Claude Code：一个 5 小时窗口里，用量条增长、重置时间线缩短，用得猛时 5H 的徽章变红；下面是项目、分支和派出去的 worktree](docs/demo.gif)
@@ -95,7 +99,7 @@ moker-hud 里的模型 logo、重置时间线、上下文 / 5H / 7D 徽章和图
 
 ## 安装
 
-**仅为 Codex CLI（ChatGPT）安装时**，请按 [Codex 独立接入指南](INSTALL.zh-CN.md#codex-cli) 注册并选择 Moker HUD，跳过全局 `auto`。无需安装专用字体也可使用标准字符模式。
+**仅为 Codex CLI（ChatGPT）安装时**，在仓库根目录运行 `node tools/setup.mjs codex`，再按 [Codex 独立接入指南](INSTALL.zh-CN.md#codex-cli) 选择 Moker HUD，跳过全局 `auto`。无需安装专用字体也可使用标准字符模式。
 
 把这个仓库的链接发给你的 agent，说一句“帮我安装”。以后换了终端或终端的字体、状态栏显示不对了，也是同样的做法：说一句“帮我重新适配”。
 

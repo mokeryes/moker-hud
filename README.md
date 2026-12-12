@@ -10,6 +10,10 @@ The thick bar is usage and the thin line under it is the time left until the lim
 
 [MokerHud live demo](https://mokeryes.github.io/moker-hud/).
 
+**Codex CLI**
+
+![Codex CLI with the weekly reset track below the usage bar and tokens, project and branch on the bottom row](docs/demo-codex.png)
+
 **Claude Code**
 
 ![Claude Code: over one 5-hour window the usage bar grows and the reset-time line shrinks; the 5H badge turns red under heavy use; below are the project, its branches and the worktrees dispatched from it](docs/demo.gif)
@@ -91,7 +95,7 @@ Each terminal font needs the matching moker-hud font.
 
 ## Install
 
-**Codex CLI (ChatGPT) only?** Follow the [Codex setup guide](INSTALL.md#codex-cli) to register and select Moker HUD. Skip the global `auto` command. Standard characters work without the bundled font.
+**Codex CLI (ChatGPT) only?** Run `node tools/setup.mjs codex` from the repository root, then follow the [Codex setup guide](INSTALL.md#codex-cli) to select Moker HUD. Skip the global `auto` command. Standard characters work without the bundled font.
 
 Give your agent the link to this repository and say "install this for me". Do the same after you change your terminal or its font and the status line no longer looks right: say "make it fit again".
 
