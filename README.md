@@ -10,27 +10,9 @@ The thick bar grows from the left as you use quota. The thin line extends from t
 
 [MokerHud live demo](https://mokeryes.github.io/moker-hud/).
 
-**Codex CLI** · [Interactive demo](https://mokeryes.github.io/moker-hud/?harness=codex&lang=en)
+**Codex CLI**
 
 ![Codex CLI: weekly usage grows as the reset track shrinks. The 7D badge turns red when the tracks overlap, then the quota resets.](docs/demo-codex.gif)
-
-In this example, 64% of the weekly quota is gone after two days, when only 29% of the week has passed. The tracks overlap by about 35% of the bar’s width. As usage slows, the overlap shrinks.
-
-The expanded demo shows three worktrees branching from `main`. In the three-row Codex footer, `→` leads from a parent to the current branch and `↳` introduces child worktrees. `@prod-fix` identifies a worktree whose directory differs from its branch. Narrow terminals may clip the list.
-
-<details>
-<summary>Try it in Codex CLI without changing global settings</summary>
-
-Run this from the repository root with Node.js 18+ and a Codex CLI version that supports custom status lines. Use the default full-screen mode to see both tracks.
-
-```sh
-codex --no-daemon --enable tui_extensions_statusline \
-  -c 'mcp_servers.moker-hud.command="node"' \
-  -c "mcp_servers.moker-hud.args=[\"$PWD/codex/moker-codex-hud.mjs\"]" \
-  -c 'tui.status_line_provider={server="moker-hud",tool="moker_hud"}'
-```
-
-</details>
 
 **Claude Code**
 
@@ -112,8 +94,6 @@ Each terminal font needs the matching moker-hud font.
 | OpenMono, OpenMono Nerd | `Moker HUD OpenMono` |
 
 ## Install
-
-**Codex CLI (ChatGPT) only?** Run `node tools/setup.mjs codex` from the repository root, then follow the [Codex setup guide](INSTALL.md#codex-cli) to select Moker HUD. Skip the global `auto` command. Standard characters work without the bundled font.
 
 Give your agent the link to this repository and say "install this for me". Do the same after you change your terminal or its font and the status line no longer looks right: say "make it fit again".
 

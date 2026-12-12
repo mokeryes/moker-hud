@@ -57,6 +57,10 @@ codex --no-daemon --enable tui_extensions_statusline \
 
 The default layout shows usage growing from the left and a thin track for time remaining extending from the right. Overlap shows how far cumulative usage exceeds an even pace. The track is omitted if Codex supplies no reset time. Use the normal full-screen TUI with space for three footer rows. With `--no-alt-screen` or a single-row footer, insert `--env MOKER_HUD_CODEX_LAYOUT=inline` before `-- node` in the registration command below for percentages and a countdown. For missing glyphs, add `--env MOKER_HUD_FONT=0` there.
 
+[Interactive demo](https://mokeryes.github.io/moker-hud/?harness=codex&lang=en)
+
+The expanded demo shows three worktrees branching from `main`. In the three-row Codex footer, `→` leads from a parent to the current branch and `↳` introduces child worktrees. `@prod-fix` identifies a worktree whose directory differs from its branch. Narrow terminals may clip the list.
+
 **Persistent setup**
 
 With Node.js 18+, run this from the root of a checkout you plan to keep. It registers the local MCP server and enables custom status lines in Codex only. It stops if an existing server of that name is disabled or runs a different command. It leaves fonts and other hosts untouched.

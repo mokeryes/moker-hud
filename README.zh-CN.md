@@ -10,27 +10,9 @@
 
 [MokerHud 在线演示](https://mokeryes.github.io/moker-hud/)。
 
-**Codex CLI** · [交互演示](https://mokeryes.github.io/moker-hud/?harness=codex&lang=zh)
+**Codex CLI**
 
 ![Codex CLI：周额度用量增长，重置时间线缩短，双轨重叠时 7D 徽章变红，最后窗口重置](docs/demo-codex.gif)
-
-示例中，前两天用掉了 64% 的周额度，时间只过去约 29%，两条轨道重叠了约 35% 的条长。随后用量增长放缓，重叠区逐渐缩小。
-
-演示把从 `main` 派出的三个 Worktree 展开成树。Codex 实际页脚只有三行，底行用 `→` 连接父分支和当前分支，用 `↳` 引出子 Worktree。`@prod-fix` 表示目录名与分支名不同。终端较窄时，列表末尾可能被截断。
-
-<details>
-<summary>在 Codex CLI 中试用（不改全局配置）</summary>
-
-在仓库根目录运行以下命令。使用 Node.js 18+ 和支持自定义状态栏的 Codex CLI，保持默认全屏模式以显示双轨。
-
-```sh
-codex --no-daemon --enable tui_extensions_statusline \
-  -c 'mcp_servers.moker-hud.command="node"' \
-  -c "mcp_servers.moker-hud.args=[\"$PWD/codex/moker-codex-hud.mjs\"]" \
-  -c 'tui.status_line_provider={server="moker-hud",tool="moker_hud"}'
-```
-
-</details>
 
 **Claude Code**
 
@@ -116,8 +98,6 @@ moker-hud 里的模型 logo、重置时间线、上下文 / 5H / 7D 徽章和图
 | OpenMono、OpenMono Nerd | `Moker HUD OpenMono` |
 
 ## 安装
-
-**仅为 Codex CLI（ChatGPT）安装时**，在仓库根目录运行 `node tools/setup.mjs codex`，再按 [Codex 独立接入指南](INSTALL.zh-CN.md#codex-cli) 选择 Moker HUD，跳过全局 `auto`。无需安装专用字体也可使用标准字符模式。
 
 把这个仓库的链接发给你的 agent，说一句“帮我安装”。以后换了终端或终端的字体、状态栏显示不对了，也是同样的做法：说一句“帮我重新适配”。
 

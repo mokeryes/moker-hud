@@ -57,6 +57,10 @@ codex --no-daemon --enable tui_extensions_statusline \
 
 默认使用双轨。上方彩条从左向右显示已用额度，下方细线从右向左显示到重置前的剩余时间。两条重叠越多，累计用量超出按时间均匀分配的额度越多。Codex 没有提供重置时刻时，只画用量。请使用普通全屏 Codex，预留三行页脚。若使用 `--no-alt-screen` 或页脚只有一行，可在下方注册命令的 `-- node` 前加入 `--env MOKER_HUD_CODEX_LAYOUT=inline` 切换为百分比和倒计时。图标显示为方框时可加 `--env MOKER_HUD_FONT=0`。
 
+[交互演示](https://mokeryes.github.io/moker-hud/?harness=codex&lang=zh)
+
+演示把从 `main` 派出的三个 Worktree 展开成树。Codex 实际页脚只有三行，底行用 `→` 连接父分支和当前分支，用 `↳` 引出子 Worktree。`@prod-fix` 表示目录名与分支名不同。终端较窄时，列表末尾可能被截断。
+
 **长期启用**
 
 使用 Node.js 18+，在可长期保留的仓库根目录运行以下命令。它仅向 Codex 注册本地 MCP 服务并启用自定义状态栏功能。同名服务已停用或指向其他命令时会停止。它不会安装字体或改动其他宿主。
