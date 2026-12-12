@@ -46,6 +46,19 @@
 
 使用 ChatGPT 登录时，可按 [Codex 0.177.3 官方说明](https://github.com/openai/codex/blob/rust-v0.177.3/codex-rs/skills/src/assets/samples/create-statusline/SKILL.md) 启用实验性原生状态栏。Moker HUD 显示模型、上下文用量、token 和 Git 信息，按可用数据展示 5 小时和 7 天额度。费用为可选项。Codex 未提供输出速度字段，因此不显示速度。专用字体可选，未配置时使用标准字符。
 
+**只预览一次**　使用 Node.js 18+，在仓库根目录运行下列命令。设置只对新进程生效，不改全局配置。
+
+```sh
+codex --no-daemon --enable tui_extensions_statusline \
+  -c 'mcp_servers.moker-hud.command="node"' \
+  -c "mcp_servers.moker-hud.args=[\"$PWD/codex/moker-codex-hud.mjs\"]" \
+  -c 'tui.status_line_provider={server="moker-hud",tool="moker_hud"}'
+```
+
+默认把指标放在同一行，百分比表示已用量，↻ 表示到重置的剩余时间。空间不足时，宿主可能截断末尾。支持多行的终端界面可在下方注册命令的 `-- node` 前加入 `--env MOKER_HUD_CODEX_LAYOUT=stacked`，把剩余时间画在用量条下方。若图标显示为方框，同样加入 `--env MOKER_HUD_FONT=0`。
+
+**长期启用**
+
 1. 使用 Node.js 18 或更高版本。进入可长期保留的仓库根目录，确认 `codex/moker-codex-hud.mjs` 存在。若缺失，先停止接入。
 2. 运行 `codex mcp get moker-hud` 检查同名服务。若已指向本脚本，跳到第 3 步。若指向其他服务或无法确认，停止操作，避免覆盖。仅在确认未注册时运行以下命令（sh、bash 或 zsh）。
 

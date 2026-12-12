@@ -13,6 +13,8 @@ const text = (value, color, bold = false) => ({
 const row = children => ({ type: 'row', props: { gap: 0 }, children });
 const wrap = children => ({ type: 'row', props: { gap: 1, wrap: 'wrap', rowGap: 0 }, children });
 const col = children => ({ type: 'col', props: { gap: 0 }, children });
+// Some Codex surfaces allocate only one row, regardless of terminal height.
+const stacked = process.env.MOKER_HUD_CODEX_LAYOUT === 'stacked';
 const valid = n => Number.isFinite(n) && n >= 0;
 
 // 先限制外部字段，再清理控制字符，避免超长名称挤占布局或树的文本预算。
@@ -35,7 +37,7 @@ function shorten(value, width = 18) {
 
 function icon(key) {
   const [fallback, index] = ICON[key];
-  if (!HAS_FONT) return fallback;
+  if (!HAS_FONT) return ({ dir: '▸', branch: '⑂' })[key] ?? fallback;
   const start = 0xe12c + 3 * index;
   return String.fromCodePoint(start, start + 1, start + 2);
 }
@@ -89,6 +91,15 @@ function meter(key, pct, remaining) {
   // 填充量封顶，数字保留超额值。
   const label = pct >= 1e6 ? pct.toExponential(1) : Math.round(pct * 10) / 10;
   parts.push(text(' ' + label + '%', hex(sampleGradient(USAGE_STOPS, pct / 100)), true));
+  if (!stacked) {
+    if (remaining != null) {
+      const minutes = Math.max(1, Math.round(remaining * (key === 'h5' ? 300 : 10080) / 100));
+      const left = minutes >= 1440 ? Math.floor(minutes / 1440) + 'd' + Math.floor(minutes % 1440 / 60) + 'h'
+        : minutes >= 60 ? Math.floor(minutes / 60) + 'h' + minutes % 60 + 'm' : minutes + 'm';
+      parts.push(text(' ↻' + left, hex(rgb)));
+    }
+    return row(parts);
+  }
   const lines = [row(parts)];
   if (remaining != null) lines.push(timeLine(bar, remaining, prefix.length));
   return col(lines);
@@ -146,7 +157,7 @@ function project(dir) {
 export function renderCodex(snapshot) {
   const thread = snapshot?.thread;
   const usage = thread?.usage;
-  const lines = [wrap([modelUnit(thread?.model), ...meters(usage, snapshot?.account?.rate_limits)])];
+  const main = [modelUnit(thread?.model), ...meters(usage, snapshot?.account?.rate_limits)];
   const { total, cost } = usage ?? {};
   const stats = [];
   // total_input_tokens 已含缓存读取。
@@ -156,8 +167,10 @@ export function renderCodex(snapshot) {
   }
   if (valid(cost?.total_cost_usd)) stats.push(chip('cost', fmtUSD(cost.total_cost_usd).slice(1)));
   if (valid(cost?.total_credits)) stats.push(text(shorten(cost.total_credits + ' credits'), '#e2e8f0'));
-  if (stats.length) lines.push(wrap(stats));
   const items = project(thread?.workspace?.cwd);
+  if (!stacked) return wrap([...main, ...stats, ...items]);
+  const lines = [wrap(main)];
+  if (stats.length) lines.push(wrap(stats));
   if (items.length) lines.push(wrap(items));
   return col(lines);
 }

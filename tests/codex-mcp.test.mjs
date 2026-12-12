@@ -4,8 +4,9 @@ import { spawnSync } from 'node:child_process';
 import { copyFileSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { tmpdir } from 'node:os';
 
-const dir = mkdtempSync(fileURLToPath(new URL('./.codex-mcp-', import.meta.url)));
+const dir = mkdtempSync(join(tmpdir(), 'moker-codex-mcp-'));
 after(() => rmSync(dir, { recursive: true, force: true }));
 const entry = join(dir, 'moker-codex-hud.mjs');
 copyFileSync(new URL('../codex/moker-codex-hud.mjs', import.meta.url), entry);
@@ -95,4 +96,35 @@ test('坏行、无效参数和渲染异常不泄露输入，后续请求仍可�
     [null, -32700], [null, -32600], [null, -32600],
     [1, -32601], [2, -32002], [3, -32602], [4, -32602], [5, -32602], [6, -32603],
   ]);
+});
+
+test('真实 MCP 入口：同一连接切换会话后不残留额度和模型信息', () => {
+  const script = fileURLToPath(new URL('../codex/moker-codex-hud.mjs', import.meta.url));
+  const snapshot = (id, rate_limits) => request(id, 'resources/read', {
+    uri, _meta: { [stateKey]: {
+      thread: { id, model: { display_name: id }, usage: { context: { used_percentage: 18 } } },
+      account: { rate_limits },
+    } },
+  });
+  const input = [
+    request(1, 'initialize', { protocolVersion: '2025-06-18' }),
+    request(undefined, 'notifications/initialized'),
+    snapshot('Alpha', [{ limit_id: 'codex', primary_limit: { used_percent: 42, window_minutes: 300, resets_at: 1800003600 } }]),
+    snapshot('Beta', []),
+  ].map(m => JSON.stringify(m)).join('\n') + '\n';
+  const child = spawnSync(process.execPath, [script], {
+    input, encoding: 'utf8', timeout: 5000,
+    env: { ...process.env, HOME: dir, TMPDIR: dir, MOKER_HUD_FONT: '0', MOKER_HUD_CODEX_LAYOUT: 'inline', MOKER_HUD_NOW: '1800000000000' },
+  });
+  assert.ifError(child.error);
+  assert.equal(child.status, 0, child.stderr);
+  const replies = child.stdout.trim().split('\n').map(line => JSON.parse(line));
+  assert.deepEqual(replies.map(r => r.id), [1, 'Alpha', 'Beta']);
+  const tree = r => JSON.parse(r.result.contents[0].text);
+  const visible = n => typeof n === 'string' ? n : n.children.map(visible).join('');
+  const a = visible(tree(replies[1])), b = visible(tree(replies[2]));
+  assert.equal(tree(replies[1]).type, 'row');
+  assert.match(a, /Alpha.*18%.*42% ↻1h0m/);
+  assert.match(b, /Beta.*18%/);
+  assert.doesNotMatch(b, /Alpha|42%/);
 });

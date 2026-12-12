@@ -46,6 +46,19 @@ That is all in the usual case. The rest of this document explains what `auto` do
 
 When signed in with ChatGPT, you can enable the experimental native status line described in the [Codex 0.177.3 guide](https://github.com/openai/codex/blob/rust-v0.177.3/codex-rs/skills/src/assets/samples/create-statusline/SKILL.md). Moker HUD shows the model, context usage, tokens and Git information, plus 5-hour and 7-day limits when available. Cost is optional. Codex supplies no output speed field, so the HUD omits speed. The bundled font is optional. Without it, the HUD uses standard characters.
 
+**Preview once**　With Node.js 18+, run this from the repository root. The overrides apply only to this process and leave global settings intact.
+
+```sh
+codex --no-daemon --enable tui_extensions_statusline \
+  -c 'mcp_servers.moker-hud.command="node"' \
+  -c "mcp_servers.moker-hud.args=[\"$PWD/codex/moker-codex-hud.mjs\"]" \
+  -c 'tui.status_line_provider={server="moker-hud",tool="moker_hud"}'
+```
+
+By default the HUD puts metrics on one line. Percentages show usage and ↻ marks time until reset. The host may clip trailing fields. For a multiline footer with a time track below each limit, insert `--env MOKER_HUD_CODEX_LAYOUT=stacked` before `-- node` in the registration command below. For missing glyphs, add `--env MOKER_HUD_FONT=0` there.
+
+**Persistent setup**
+
 1. Use Node.js 18 or later. From the root of a checkout you plan to keep, check that `codex/moker-codex-hud.mjs` exists. Stop if it is missing.
 2. Run `codex mcp get moker-hud` to check for an existing server. If it already points to this script, skip to step 3. If it points elsewhere or you cannot verify it, stop to avoid overwriting it. Only if the name is unused, run the following in sh, bash or zsh.
 

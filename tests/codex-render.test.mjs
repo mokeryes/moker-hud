@@ -6,6 +6,7 @@ import { syncBuiltinESMExports } from 'node:module';
 const now = 1800000000;
 process.env.MOKER_HUD_NOW = String(now * 1000);
 process.env.MOKER_HUD_FONT = '0';
+process.env.MOKER_HUD_CODEX_LAYOUT = 'stacked';
 const { renderCodex } = await import('../codex/render.mjs');
 
 const plain = node => typeof node === 'string' ? node : node.children.map(plain).join('');
