@@ -55,7 +55,7 @@ codex --no-daemon --enable tui_extensions_statusline \
   -c 'tui.status_line_provider={server="moker-hud",tool="moker_hud"}'
 ```
 
-默认把指标放在同一行，百分比表示已用量，↻ 表示到重置的剩余时间。空间不足时，宿主可能截断末尾。支持多行的终端界面可在下方注册命令的 `-- node` 前加入 `--env MOKER_HUD_CODEX_LAYOUT=stacked`，把剩余时间画在用量条下方。若图标显示为方框，同样加入 `--env MOKER_HUD_FONT=0`。
+默认使用双轨。上方彩条从左向右显示已用额度，下方细线从右向左显示到重置前的剩余时间。两条重叠越多，累计用量超出按时间均匀分配的额度越多。Codex 没有提供重置时刻时，只画用量。请使用普通全屏 Codex，预留三行页脚。若使用 `--no-alt-screen` 或页脚只有一行，可在下方注册命令的 `-- node` 前加入 `--env MOKER_HUD_CODEX_LAYOUT=inline` 切换为百分比和倒计时。图标显示为方框时可加 `--env MOKER_HUD_FONT=0`。
 
 **长期启用**
 

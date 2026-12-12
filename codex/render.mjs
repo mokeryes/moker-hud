@@ -1,7 +1,7 @@
 import path from 'node:path';
 import { stripVTControlCharacters } from 'node:util';
 import {
-  BADGE, BARS, G_TIME, HAS_FONT, ICON, LEFT, TRACK, USAGE_STOPS,
+  BADGE, BARS, BAR_TIERS, G_TIME, HAS_FONT, ICON, LEFT, TRACK, USAGE_STOPS,
   clamp8, fmtTokens, fmtUSD, getRemainingTimePct, parseModelAndVendor,
   queryGit, sampleGradient, toEighths, visualWidth,
 } from '../lib/core.mjs';
@@ -11,10 +11,12 @@ const text = (value, color, bold = false) => ({
   type: 'text', props: { color, preserveWhitespace: true, ...(bold && { weight: 'bold' }) }, children: [value],
 });
 const row = children => ({ type: 'row', props: { gap: 0 }, children });
-const wrap = children => ({ type: 'row', props: { gap: 1, wrap: 'wrap', rowGap: 0 }, children });
+const wrap = (children, gap = 1) => ({ type: 'row', props: { gap, wrap: 'wrap', rowGap: 0 }, children });
 const col = children => ({ type: 'col', props: { gap: 0 }, children });
-// Some Codex surfaces allocate only one row, regardless of terminal height.
-const stacked = process.env.MOKER_HUD_CODEX_LAYOUT === 'stacked';
+// 普通全屏 TUI 可显示三行。--no-alt-screen 用户可显式选择单行。
+const stacked = process.env.MOKER_HUD_CODEX_LAYOUT !== 'inline';
+const wide = stacked && HAS_FONT;
+const rule = value => text(value, '#475569');
 const valid = n => Number.isFinite(n) && n >= 0;
 
 // 先限制外部字段，再清理控制字符，避免超长名称挤占布局或树的文本预算。
@@ -75,10 +77,12 @@ function timeLine({ w, seg, colors }, remaining, pad) {
 }
 
 function meter(key, pct, remaining) {
-  const bar = BARS[key], { w } = bar;
+  const bar = (wide ? BAR_TIERS[0].bars : BARS)[key], { w } = bar;
   const [glyph, rgb] = BADGE[key];
   const prefix = HAS_FONT ? glyph : { ctx: 'CTX ', h5: '5H ', d7: '7D ' }[key];
-  const parts = [text(prefix, hex(rgb))];
+  // 粗条越过细轨起点时，已用比例高于已过时间比例。
+  const ahead = remaining != null && pct > 100 - remaining;
+  const parts = [text(prefix, ahead ? '#ff2d69' : hex(rgb))];
   const used = toEighths(pct, w);
   for (let i = 0; i < w; i++) {
     const n = clamp8(used - i * 8);
@@ -90,7 +94,7 @@ function meter(key, pct, remaining) {
   }
   // 填充量封顶，数字保留超额值。
   const label = pct >= 1e6 ? pct.toExponential(1) : Math.round(pct * 10) / 10;
-  parts.push(text(' ' + label + '%', hex(sampleGradient(USAGE_STOPS, pct / 100)), true));
+  if (!wide || pct > 100) parts.push(text(' ' + label + '%', hex(sampleGradient(USAGE_STOPS, pct / 100)), true));
   if (!stacked) {
     if (remaining != null) {
       const minutes = Math.max(1, Math.round(remaining * (key === 'h5' ? 300 : 10080) / 100));
@@ -169,8 +173,15 @@ export function renderCodex(snapshot) {
   if (valid(cost?.total_credits)) stats.push(text(shorten(cost.total_credits + ' credits'), '#e2e8f0'));
   const items = project(thread?.workspace?.cwd);
   if (!stacked) return wrap([...main, ...stats, ...items]);
-  const lines = [wrap(main)];
-  if (stats.length) lines.push(wrap(stats));
-  if (items.length) lines.push(wrap(items));
+  // 页脚最多三行。时间轨随用量条作为同一列换行，统计和 Git 共用底行。
+  const details = [...stats, ...items];
+  const connected = wide && details.length && main.some(unit => unit.type === 'col' && unit.children.length > 1);
+  if (connected) {
+    main[0] = col([main[0], rule(' │')]);
+    details.unshift(rule(' └─'));
+    if (stats.length && items.length) details.splice(stats.length + 1, 0, rule('──────'));
+  }
+  const lines = [wrap(main, wide ? (main.length === 4 ? 5 : 8) : 1)];
+  if (details.length) lines.push(wrap(details));
   return col(lines);
 }

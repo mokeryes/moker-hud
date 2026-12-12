@@ -55,7 +55,7 @@ codex --no-daemon --enable tui_extensions_statusline \
   -c 'tui.status_line_provider={server="moker-hud",tool="moker_hud"}'
 ```
 
-By default the HUD puts metrics on one line. Percentages show usage and ↻ marks time until reset. The host may clip trailing fields. For a multiline footer with a time track below each limit, insert `--env MOKER_HUD_CODEX_LAYOUT=stacked` before `-- node` in the registration command below. For missing glyphs, add `--env MOKER_HUD_FONT=0` there.
+The default layout shows usage growing from the left and a thin track for time remaining extending from the right. Overlap shows how far cumulative usage exceeds an even pace. The track is omitted if Codex supplies no reset time. Use the normal full-screen TUI with space for three footer rows. With `--no-alt-screen` or a single-row footer, insert `--env MOKER_HUD_CODEX_LAYOUT=inline` before `-- node` in the registration command below for percentages and a countdown. For missing glyphs, add `--env MOKER_HUD_FONT=0` there.
 
 **Persistent setup**
 

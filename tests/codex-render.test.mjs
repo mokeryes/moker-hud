@@ -6,7 +6,7 @@ import { syncBuiltinESMExports } from 'node:module';
 const now = 1800000000;
 process.env.MOKER_HUD_NOW = String(now * 1000);
 process.env.MOKER_HUD_FONT = '0';
-process.env.MOKER_HUD_CODEX_LAYOUT = 'stacked';
+delete process.env.MOKER_HUD_CODEX_LAYOUT;
 const { renderCodex } = await import('../codex/render.mjs');
 
 const plain = node => typeof node === 'string' ? node : node.children.map(plain).join('');
@@ -31,7 +31,8 @@ function checkTree(tree) {
       assert.equal(preserveWhitespace, true);
       assert.deepEqual(extra, {});
     } else if (node.type === 'row' && node.props.wrap) {
-      assert.deepEqual(node.props, { gap: 1, wrap: 'wrap', rowGap: 0 });
+      assert.ok([1, 5, 8].includes(node.props.gap));
+      assert.equal(node.props.rowGap, 0);
     } else assert.deepEqual(node.props, { gap: 0 });
     for (const child of node.children) visit(child, depth + 1);
   }
@@ -122,15 +123,40 @@ test('满条、完整细轨、Git 状态与超长控制字符输入仍符合预�
   }
 });
 
-test('字体开启时使用徽章和细轨字形', () => {
+test('默认双轨：7D 用量 64%、时间已过 29%，两条重叠约 7.5 格', () => {
+  const state = {
+    thread: { model: { display_name: 'GPT-6.3 Astra', reasoning_level: 'medium' },
+      usage: { context: { used_percentage: 9 }, total: { total_input_tokens: 64000, output_tokens: 3000 } },
+      workspace: { cwd: '/example/moker-hud' } },
+    account: { rate_limits: [bucket('codex', limit(300, 0, now + 18000), limit(10080, 64, now + 5 * 86400))] },
+  };
   const script = `
     import { renderCodex } from './codex/render.mjs';
-    console.log(JSON.stringify(renderCodex({ account: { rate_limits: [
-      { limit_id: 'codex', primary_limit: { window_minutes: 300, used_percent: 10, resets_at: ${now + 18000} } }
-    ] } })));
+    const state = JSON.parse(process.argv[1]);
+    console.log(JSON.stringify(renderCodex(state)));
+    state.thread.usage.context.used_percentage = 100;
+    for (const key of ['primary_limit', 'secondary_limit']) state.account.rate_limits[0][key].used_percent = 100;
+    console.log(JSON.stringify(renderCodex(state)));
   `;
-  const tree = JSON.parse(childProcess.execFileSync(process.execPath, ['--input-type=module', '-e', script],
-    { encoding: 'utf8', env: { ...process.env, MOKER_HUD_FONT: '1' } }));
+  const [tree, full] = childProcess.execFileSync(process.execPath, ['--input-type=module', '-e', script, JSON.stringify(state)],
+    { encoding: 'utf8', env: { ...process.env, MOKER_HUD_FONT: '1' } }).trim().split('\n').map(JSON.parse);
   checkTree(tree);
-  assert.match(plain(tree), /\ue119.*10% \ue110\ue110\ue110\ue117/);
+  checkTree(full);
+  const [main, details] = tree.children;
+  assert.equal(tree.children.length, 2);
+  assert.match(plain(details), /67K.*moker-hud/);
+  const [, , hours, week] = main.children;
+  assert.equal(plain(hours.children[1]), ' ' + ('\ue110'.repeat(4) + ('\ue117' + '\ue110'.repeat(3)).repeat(4)));
+  const [bar, time] = week.children;
+  assert.equal(plain(bar), '\ue11a' + '█'.repeat(13) + '▌' + '█'.repeat(7));
+  assert.equal(bar.children[0].props.color, '#ff2d69');
+  assert.equal(bar.children.at(-1).props.color, '#242e3e');
+  assert.equal(plain(time), ' '.repeat(7) + '\ue117\ue110\ue110'.repeat(5));
+  assert.equal(plain(time).length, plain(bar).length);
+});
+
+test('7D 时间已过五天，低用量与右侧细轨之间留空', () => {
+  const [week] = render(bucket('codex', limit(10080, 10, now + 2 * 86400)));
+  assert.equal(plain(week.children[1]), ' '.repeat(13) + '▀'.repeat(4));
+  assert.equal(week.children[0].children[0].props.color, '#fbbf24');
 });
