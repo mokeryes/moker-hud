@@ -95,7 +95,12 @@ test('模型名带版本号', () => {
   assert.equal(pro.isGemini, false);
   assert.equal(pro.logoGlyph, '\ue155\ue156\ue157');
   assert.deepEqual(pro.logoRGB, [77, 107, 254]);
-  assert.equal(parseModelAndVendor({ model: { id: 'deepseek-flash', display_name: 'DeepSeek-V4.1-Flash' } }).isGemini, false);
+  // 模型名与官方一致：DeepSeek-V4-Pro → V4 Pro，DeepSeek-V4.1-Flash → V4.1 Flash
+  assert.equal(pro.shortName, 'V4 Pro');
+  assert.equal(parseModelAndVendor({ model: { id: 'deepseek-v4-pro' } }).shortName, 'V4 Pro');
+  const flash = parseModelAndVendor({ model: { id: 'deepseek-flash', display_name: 'DeepSeek-V4.1-Flash' } });
+  assert.equal(flash.isGemini, false);
+  assert.equal(flash.shortName, 'V4.1 Flash');
 });
 
 test('国产模型判成人民币计费', () => {
