@@ -15,7 +15,7 @@ process.env.MOKER_HUD_LANG = 'zh';
 process.env.MOKER_HUD_NOW = String(Date.UTC(2026, 0, 1));
 const core = await import('../lib/core.mjs');
 const { BARS, toEighths, usageBar, timeBar, visualWidth, parseModelAndVendor, getRemainingTimePct,
-  readTranscriptStats, fmtTokens, fmtUSD, cacheState, cacheSquare, badge, burnSpeed, tachColor, spread, chip } = core;
+  readTranscriptStats, fmtTokens, fmtUSD, fmtCNY, cacheState, cacheSquare, badge, burnSpeed, tachColor, spread, chip } = core;
 const plain = (s) => s.replace(/\x1b\[[0-9;]*m/g, '');
 const count = (s, ch) => [...s].filter((c) => c === ch).length;
 
@@ -98,6 +98,15 @@ test('模型名带版本号', () => {
   assert.equal(parseModelAndVendor({ model: { id: 'deepseek-flash', display_name: 'DeepSeek-V4.1-Flash' } }).isGemini, false);
 });
 
+test('国产模型判成人民币计费', () => {
+  for (const id of ['deepseek-v4-pro', 'MiniMax-M4', 'moonshot-v1-32k', 'kimi-k2', 'qwen-max', 'glm-4-plus']) {
+    assert.equal(parseModelAndVendor({ model: { id } }).isDomestic, true, id);
+  }
+  for (const id of ['claude-opus-4-5', 'gpt-6.2-sol', 'grok-5-fast', 'gemini-3-pro']) {
+    assert.equal(parseModelAndVendor({ model: { id } }).isDomestic, false, id);
+  }
+});
+
 test('思考强度', () => {
   assert.equal(parseModelAndVendor({ model: 'x', effort: { level: 'xhigh' } }).effortShort, 'XH');
   assert.equal(parseModelAndVendor({ model: 'x', effort: 'medium' }).effortShort, 'M');
@@ -129,6 +138,8 @@ test('数字格式', () => {
   assert.equal(fmtTokens(1234567), '1.2M');
   assert.equal(fmtUSD(1.234), '$1.23');
   assert.equal(fmtUSD(123.4), '$123');
+  assert.equal(fmtCNY(1.234), '¥1.23');
+  assert.equal(fmtCNY(123.4), '¥123');
 });
 
 test('会话记录统计：按回复 id 去重，只读增量，不算缓存读取；子代理的用量计入总数', () => {

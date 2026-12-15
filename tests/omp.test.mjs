@@ -56,6 +56,15 @@ test('renderHud：宿主给了 usable_width 和 session_stats 就直接用', () 
   assert.ok(visualWidth(wide.split('\n')[0]) > 50);
 });
 
+test('renderHud：国产模型的花费换算成人民币，图标用 ¥', () => {
+  const d = { model: { id: 'deepseek-v4-pro', display_name: 'DeepSeek-V4-Pro' },
+    context_window: { context_window_size: 1e6, used_percentage: 12 },
+    cost: { total_cost_usd: 1.5 }, session_stats: { total: 1000, speed: 10, cost: null, partial: false } };
+  const out = renderHud({ ...d, usable_width: 118 });
+  assert.ok(out.includes('¥'), 'cost icon should be ¥');
+  assert.match(out, /10\.80/); // 1.5 USD × 7.2 = 10.80 CNY
+});
+
 test('omp 输出速度：输出 token 数除以首个 token 之后的用时，太短的回复不算', async () => {
   const { replySpeed } = await import('../omp/moker-omp-hud.mjs');
   assert.equal(replySpeed({ role: 'assistant', usage: { output: 200 }, duration: 5000, ttft: 1000 }), 50);
