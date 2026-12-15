@@ -89,6 +89,13 @@ test('模型名带版本号', () => {
   assert.equal(ds.shortName, 'Chat');
   assert.equal(parseModelAndVendor({ model: { id: 'deepseek-reasoner' } }).shortName, 'Reasoner');
   assert.equal(parseModelAndVendor({ model: { id: 'deepseek/deepseek-chat' } }).shortName, 'Chat');
+  // 回归：omp 的真实模型 deepseek-v4-pro / deepseek-flash 里带 "pro" / "flash"，
+  // 必须判成 DeepSeek 而不是被 Gemini 的通用词误认
+  const pro = parseModelAndVendor({ model: { id: 'deepseek-v4-pro', display_name: 'DeepSeek-V4-Pro' } });
+  assert.equal(pro.isGemini, false);
+  assert.equal(pro.logoGlyph, '\ue155\ue156\ue157');
+  assert.deepEqual(pro.logoRGB, [77, 107, 254]);
+  assert.equal(parseModelAndVendor({ model: { id: 'deepseek-flash', display_name: 'DeepSeek-V4.1-Flash' } }).isGemini, false);
 });
 
 test('思考强度', () => {
