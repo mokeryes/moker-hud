@@ -44,6 +44,7 @@ The model logos, the reset-time line, the context / 5H / 7D badges and the icon 
 | omp (oh-my-pi) | ChatGPT subscription | Extension, with an input box in the colour of the model logo | Weekly |
 | omp (oh-my-pi) | Grok subscription | Extension, with an input box in the colour of the model logo | Weekly |
 | omp (oh-my-pi) | MiniMax Coding Plan (mainland China) | Extension, with an input box in the colour of the model logo | 5 hours, 7 days |
+| omp (oh-my-pi) | DeepSeek | Extension, with an input box in the colour of the model logo | Balance |
 
 ## Terminals
 

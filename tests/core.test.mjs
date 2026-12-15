@@ -82,6 +82,13 @@ test('模型名带版本号', () => {
   assert.deepEqual(mm.logoRGB, [244, 65, 92]);
   assert.equal(mm.shortName, 'M4');
   assert.equal(parseModelAndVendor({ model: { id: 'MiniMax-M2' } }).shortName, 'M2');
+  const ds = parseModelAndVendor({ model: { id: 'deepseek-chat', display_name: 'DeepSeek Chat' } });
+  assert.equal(ds.logoGlyph, '\ue155\ue156\ue157');
+  assert.equal(ds.logoChar, '✦');
+  assert.deepEqual(ds.logoRGB, [77, 107, 254]);
+  assert.equal(ds.shortName, 'Chat');
+  assert.equal(parseModelAndVendor({ model: { id: 'deepseek-reasoner' } }).shortName, 'Reasoner');
+  assert.equal(parseModelAndVendor({ model: { id: 'deepseek/deepseek-chat' } }).shortName, 'Chat');
 });
 
 test('思考强度', () => {

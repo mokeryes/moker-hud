@@ -22,9 +22,10 @@
     U+E14C–E14E   Grok logo：同上（omp 版用 Grok 模型时的模型图标）
     U+E14F–E151   奶龙：彩蛋，可以用它换掉 Gemini logo（node tools/setup.mjs logo gemini nailong），默认不用
     U+E152–E154   MiniMax logo：同上（omp 版用 MiniMax 模型时的模型图标）
+    U+E155–E157   DeepSeek logo：同上（omp 版用 DeepSeek 模型时的模型图标）
 
 Claude、Gemini、OpenAI、MiniMax logo 的轮廓分别来自 font/claude-logo.svg、font/gemini-logo.svg、font/openai-logo.svg、font/minimax-logo.svg（都取自 Simple Icons，CC0）；
-Grok logo 的轮廓来自 font/grok-logo.svg（取自 LobeHub Icons，MIT）。奶龙的轮廓（font/nailong-logo.svg）是照 Google Antigravity 标志里的那个形象描的。logo 本身分别是 Anthropic、Google、OpenAI、xAI 和 MiniMax 的商标。
+Grok、DeepSeek logo 的轮廓分别来自 font/grok-logo.svg、font/deepseek-logo.svg（都取自 LobeHub Icons，MIT）。奶龙的轮廓（font/nailong-logo.svg）是照 Google Antigravity 标志里的那个形象描的。logo 本身分别是 Anthropic、Google、OpenAI、xAI、MiniMax 和 DeepSeek 的商标。
 
 徽章里的字母和图标块里的图标，轮廓都来自 font/letters.json（取自 Maple Mono ExtraBold，OFL 1.1，见 extract_letters.py），
 所以生成的字体按 OFL 1.1 授权，见 font/OFL.txt。
@@ -57,7 +58,7 @@ BADGES = {0xE118: "CTX", 0xE119: "5H", 0xE11A: "7D", 0xE11B: "TMP"}
 LOGO_BASE = 0xE11C
 LOGO_SIZE = 2.0  # logo 的边长，以字符格的宽度为单位：横跨 3 格，左右各留半格
 # 模型 logo：[起始码位, SVG 文件]。大小、位置、切法都一样，状态栏里可以互换
-LOGOS = [(LOGO_BASE, "claude-logo.svg"), (0xE146, "gemini-logo.svg"), (0xE149, "openai-logo.svg"), (0xE14C, "grok-logo.svg"), (0xE14F, "nailong-logo.svg"), (0xE152, "minimax-logo.svg")]
+LOGOS = [(LOGO_BASE, "claude-logo.svg"), (0xE146, "gemini-logo.svg"), (0xE149, "openai-logo.svg"), (0xE14C, "grok-logo.svg"), (0xE14F, "nailong-logo.svg"), (0xE152, "minimax-logo.svg"), (0xE155, "deepseek-logo.svg")]
 logo_path = lambda name: re.search(r' d="([^"]+)"', Path(__file__).with_name(name).read_text(encoding="utf8")).group(1)
 
 SHORT_BASE = 0xE120
