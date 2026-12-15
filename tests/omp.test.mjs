@@ -62,7 +62,7 @@ test('renderHud：国产模型的花费换算成人民币，图标用 ¥', () =>
     cost: { total_cost_usd: 1.5 }, session_stats: { total: 1000, speed: 10, cost: null, partial: false } };
   const out = renderHud({ ...d, usable_width: 118 });
   assert.ok(out.includes('¥'), 'cost icon should be ¥');
-  assert.match(out, /10\.80/); // 1.5 USD × 7.2 = 10.80 CNY
+  assert.match(out, /10\.05/); // 1.5 USD × 6.7 = 10.05 CNY
 });
 
 test('omp 输出速度：输出 token 数除以首个 token 之后的用时，太短的回复不算', async () => {
